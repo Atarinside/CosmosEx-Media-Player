@@ -1,0 +1,314 @@
+# CEMPLAY - CosmosEx Media Player 1.5
+
+(c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
+
+*Version française : [LISEZMOI.md](LISEZMOI.md)*
+
+A GEM audio player for Atari ST, STE, Mega STE and TT computers fitted with a CosmosEx.
+The CosmosEx's Raspberry Pi decodes the file with ffmpeg (MP3, OGG, FLAC, WMA, WAV, M4A...).
+The Atari receives the sound over the ACSI port and plays it.
+
+Two versions, built from the same sources:
+- `CEMPLAY.PRG`: a regular program. It takes over the screen while it runs.
+- `CEMPLAY.ACC`: a desk accessory. Its window floats over the desktop or another GEM program,
+  and the music keeps playing when the window is closed.
+
+The interface is in French by default. Click **FR/EN** (or press **L**) to switch to English; the choice is remembered.
+
+It replaces `cemediap.ttp` (prototype by Thomas Bernard, 2016) and uses the same protocol on the CosmosEx side.
+`cemediap.ttp` is no longer needed: the playback service is part of the CosmosEx main software
+("media streaming" module); `cemediap.ttp` was only the Atari-side player, which CEMPLAY replaces.
+Nothing needs to be changed on the Raspberry Pi, apart from having ffmpeg installed (see below).
+
+## Installation
+
+`CEMPLAY.PRG` and `CEMPLAY.ACC` are in the repository's `bin/` folder, and can be downloaded from the *Releases* page.
+The `cosmosex/` folder holds ffmpeg for the CosmosEx Raspberry Pi, if needed (see "CosmosEx side").
+
+Requirement: ffmpeg must be present on the CosmosEx, as `/usr/local/bin/ffmpeg` (see "CosmosEx side").
+
+**Program**
+1. Copy `CEMPLAY.PRG` to a **writable** drive (hard disk, or a CosmosEx drive).
+   The CosmosEx config drive is read-only: the program runs from there,
+   but cannot save its settings or the playlist.
+2. Run `CEMPLAY.PRG`. If the saved playlist is not empty, the first track starts by itself.
+3. Optional: to play an MP3 by double-clicking it, use *Options > Install application*
+   on `CEMPLAY.PRG`, with document type `MP3` (then `OGG`, `FLA`...).
+
+**Accessory**
+1. Copy `CEMPLAY.ACC` to the root of the boot drive (for example `C:\`), then reboot.
+2. Open it from the *Desk > CosmosEx Player* menu. On first opening, if the playlist is not empty,
+   the first track starts by itself.
+3. Closing the window does not stop the music: use Stop for that.
+
+Both versions can be installed at the same time, but they cannot play together
+(same hardware: DMA sound, ACSI bus, CosmosEx stream). This is checked at startup:
+- if the accessory is in use (window open or playing), `CEMPLAY.PRG` shows a message and exits
+  at once, without touching the CosmosEx: the accessory keeps playing.
+  Stop playback and close the accessory window, then run the program again;
+- if the program is running, the accessory refuses to open (multitasking systems).
+
+On a 1 MB machine, the accessory and the program do not fit in memory together
+(seen under emulation): install one or the other.
+
+## The window
+
+- **Line 1**: track title (tag), otherwise the file name. If it is too long, it scrolls.
+- **Line 2**: artist / album, otherwise the path.
+- **Line 3**: state, elapsed time, track number, sample rate, stereo/mono.
+- **Buttons**: previous, play/pause (a single button: it shows ▶ when stopped or paused, ‖ while
+  playing), stop, next, visualizer, then volume (`-` / bar / `+`).
+  Volume has 20 steps of 2 dB: far left is muted, far right is full volume.
+  The percentage is shown in the bar. You can click directly in the bar.
+  The saved volume is applied at startup, when the accessory opens and at every playback start
+  (another program, or the control panel, may have changed it in between):
+  the display always matches the real setting.
+- **Window title**: name and version number.
+- **Shuffle**, **Rep** (off / all / one track), **quality** (50 or 25 kHz with DMA sound, 15 or 10 kHz on the YM),
+  **FR/EN** (language), **?** (info).
+- **Playlist**: click = select, double-click = play. The current track is marked with an arrow.
+  The window's scroll bar scrolls the list.
+- **+File** adds one file. **+Dir** adds every audio file of a folder (pick any file in that folder).
+  **Del** removes the selected line. **Clear** empties the list.
+  **Open** and **Save** load and save an M3U playlist.
+
+**Height**: the grip at the end of the bottom row (three small diagonals, right of **Save**)
+sets the number of list lines, from 3 to the maximum the screen allows. The top buttons do not move;
+the bottom row follows the bottom of the list. The width does not change. The setting is saved.
+
+The window can be moved like any GEM window. Closing it quits the program;
+in the accessory it just closes and the music keeps playing.
+
+## Visualizer
+
+The small-bars button (or the **V** key) opens a separate, movable window that follows the music.
+A click in that window (or the **M** key) switches to the next mode:
+- **VU meter**: left and right levels, with a peak marker that falls slowly;
+- **Oscilloscope**: the waveform;
+- **Spectrum**: bars per frequency band (8 bands on STE, 12 on Mega STE, 24 on TT);
+- **Waterfall**: scrolling spectrum, TT only.
+
+**Size**: drag the grip in the bottom-right corner (three small diagonals) with the mouse. A frame follows
+the pointer; the new size is applied when the button is released. From 64 × 24 to 320 × 200 pixels,
+never larger than the screen. It is saved in `CEMPLAY.INF`.
+
+**Magnet**: move the visualizer close to an edge of the main window (less than 12 pixels) and it snaps to it
+(below, above, right or left, aligned to a corner when close to one). While snapped, it follows the main
+window when that one is moved or its height changes. To detach it, just move it away. The snapped state is saved.
+
+No visualizer on an ST without DMA sound: the button is greyed out. In colour, bars go from green
+to yellow to red, using the system colours: the desktop palette is not changed.
+In monochrome, everything is black.
+
+The visualizer only uses CPU time while its window is open. Sound is never affected
+(it goes through DMA). Measured under emulation, CPU time taken by the visualizer:
+
+| Machine | Frames per second | CPU time |
+|---|---|---|
+| 8 MHz STE | 8 to 10 | about a third |
+| 16 MHz Mega STE | 12 to 15 | about a quarter to a third |
+| 32 MHz TT | 20 to 25 | about a quarter to a third |
+
+These figures are for the default size. When the window is enlarged, the visualizer lowers its own
+frame rate so it never takes more than a third of the CPU. Measured: STE at 288 × 120, 5 to 6 frames
+per second with no sound dropout; TT at 320 × 200, 17 to 25 frames per second.
+
+**Blitter**: present on STE and Mega STE, absent on the TT. It speeds up drawing, not computation.
+CEMPLAY turns it on during its drawing if it is off, then restores the setting. Measured gain on STE:
+a frame is displayed in 16 ms instead of 37 ms.
+
+## CosmosEx side: ffmpeg
+
+The CosmosEx runs `/usr/local/bin/ffmpeg` to decode each track (path fixed in its software).
+ffmpeg is not part of the CosmosEx automatic updates: it is installed separately, once.
+Reference version: ffmpeg 3.2.2, the one from the official CosmosEx install script.
+
+You need SSH access to the CosmosEx Raspberry (for example with PuTTY on Windows) and its credentials
+(see the CosmosEx documentation). In the commands below, replace `USER` and `IP_ADDRESS` with the
+CosmosEx ones; the IP address is shown by the CosmosEx config tool or by your router.
+
+**1. Check whether it is already installed.** In the SSH session:
+
+    /usr/local/bin/ffmpeg -version | head -n 1
+
+- Answer `ffmpeg version 3.2.2 Copyright (c) 2000-2016 the FFmpeg developers` (or another version):
+  nothing to do, CEMPLAY can use it.
+- Answer `not found`: install it (step 2).
+
+**2. Install it.** The official script (`ce_main_app/shellscripts/install_ffmpeg.sh` in the ce-atari repository)
+downloaded a prebuilt ffmpeg from `nanard.free.fr`, which no longer answers. Two options:
+
+*a) Copy a ready-made `ffmpeg` file*: the one in this repository's `cosmosex/` folder (ffmpeg 3.2.2, the same as
+the official script), the one from another CosmosEx, or a backup (step 3). It is a single 14 MB file;
+it only uses the basic system libraries (libc, libm, libz), present on any Raspbian.
+From the PC, in a command prompt, with `pscp` (comes with PuTTY):
+
+    pscp ffmpeg USER@IP_ADDRESS:/usr/local/bin/ffmpeg
+
+then, in the SSH session:
+
+    chmod 755 /usr/local/bin/ffmpeg
+    /usr/local/bin/ffmpeg -version | head -n 1
+
+MD5 of the 3.2.2 build from the official script, to check a copy (`md5sum /usr/local/bin/ffmpeg`):
+`571159956d804f1c7178b9849d8e3ab5`.
+
+*b) Build it on the Raspberry*, with the ce-atari repository settings (`ffmpeg_build/Makefile`):
+1. On the PC, download `https://ffmpeg.org/releases/ffmpeg-3.2.2.tar.bz2` (still available),
+   then send it: `pscp ffmpeg-3.2.2.tar.bz2 USER@IP_ADDRESS:/tmp/`
+2. In the SSH session:
+
+        cd /tmp
+        tar xjf ffmpeg-3.2.2.tar.bz2
+        mkdir ffmpeg-build && cd ffmpeg-build
+        ../ffmpeg-3.2.2/configure --enable-gpl --disable-ffprobe --disable-ffserver --disable-debug --disable-doc --disable-libxcb --disable-xlib
+        make && make install-progs
+
+   The compiler (`gcc`, `make`) must be present on the Raspberry. Building takes a long time
+   (not measured). The result is installed as `/usr/local/bin/ffmpeg`.
+
+**3. Back it up (recommended).** Once ffmpeg is in place, keep a copy on the PC:
+
+    pscp USER@IP_ADDRESS:/usr/local/bin/ffmpeg ffmpeg
+
+With a new SD card, just put it back with option a).
+
+## Titles in the list
+
+The CosmosEx only shows short names (`MADONN~2.MP3`). CEMPLAY therefore reads the tags directly
+from the files, in the background, visible lines first:
+- MP3: ID3v2 (versions 2.2, 2.3, 2.4) and ID3v1;
+- FLAC, OGG Vorbis, Opus: Vorbis comments.
+
+The titles found are saved in the M3U playlist, so they show up immediately next time.
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| S | Stop |
+| N or right arrow | Next track |
+| P or left arrow | Previous track (or start of the track after 3 s) |
+| Up / down arrows | Move the selection |
+| Return / Enter | Play the selected track |
+| Delete | Remove the selected track |
+| + / - | Volume |
+| A | Shuffle |
+| R | Repeat |
+| F / D | Add a file / a folder |
+| O / E | Open / save an M3U playlist |
+| V | Visualizer window |
+| M | Next visualizer mode |
+| L | French / English |
+| Help | Info |
+| Q | Quit (accessory: close the window) |
+
+Keys are read as characters, so they follow the Atari's keyboard layout (AZERTY or QWERTY).
+
+## Files created
+
+Next to the program, or at the root of the boot drive for the accessory:
+- `CEMPLAY.INF`: volume, quality, shuffle, repeat, last folder, CosmosEx ACSI ID, language,
+  visualizer (open or not, mode, size, snapped or not), window positions, list height.
+- `CEMPLAY.M3U`: the playlist with titles, reloaded at startup.
+- `CEMPLAY.LOG`: diagnostic log, only if an (empty) `CEMPLAY.DBG` file sits in the same place.
+
+## What changes compared to cemediap
+
+- Full GEM interface, playlist with titles, visualizer, desk accessory version.
+- Automatic **gapless** track changes: the next track is opened while the end of the previous one is still playing.
+- Sound keeps playing while you move the window or pick a file: the buffer is
+  refilled from an interrupt (VBL), and only when the disk bus is free.
+- The CosmosEx ACSI ID is detected automatically (no more CEMEDIA0..7).
+- ST without DMA sound: playback through the YM chip (15 kHz mono, about half the CPU).
+- Cleanly refuses a file that is not on a CosmosEx drive.
+
+## TT
+
+Likely causes of `cemediap` crashing on a TT, all fixed here (CEMPLAY works on a real TT):
+
+1. **68030 cache**: the CosmosEx writes the track info to memory by DMA, but the CPU read
+   the stale value from its cache. CEMPLAY clears the cache after every DMA read.
+2. **Timeouts counted in loop iterations**: much shorter at 32 MHz.
+   CEMPLAY counts them with the 200 Hz timer, independent of CPU speed.
+3. **Stream close**: `cemediap` opened a new stream again after stopping (missing return instruction).
+4. **TT-RAM**: CEMPLAY is flagged "ST-RAM only" and allocates its buffers in ST-RAM,
+   because DMA (disk and sound) cannot see TT-RAM.
+
+## What was tested
+
+On real hardware: Mega STE and TT, version 1.4 (program and accessory).
+
+Under the Hatari 2.4.1 emulator with EmuTOS 1.3:
+- STE, Mega STE, TT with 16 MB of TT-RAM, ST;
+- low, monochrome high and TT medium resolutions;
+- playback, gapless track changes, keyboard, mouse, file selector, language switch;
+- accessory: loading at boot, opening from the Desk menu, music with the window closed;
+- titles read from tags (MP3, FLAC, OGG, Opus);
+- visualizer: all 4 modes, colour and monochrome, with and without blitter, scrolling title, resizing;
+- volume: percentage, setting applied at startup and at every playback start;
+- single play/pause button, first track played automatically at startup;
+- window height, visualizer magnet (snapping, following, saved settings);
+- program refusing to start while the accessory is playing;
+- CosmosEx detection with a real ACSI hard disk on the bus.
+
+Hatari does not emulate the CosmosEx, so these tests use a synthetic sound instead of the stream.
+
+## Limits
+
+- No fast forward and no seeking: the CosmosEx does not allow it without changing its software.
+- No total duration: the CosmosEx only sends the stream, not the track length. Only elapsed time is shown.
+- Opening a track takes about 1 s, while ffmpeg starts on the Raspberry Pi.
+  It is hidden during automatic track changes.
+- If two consecutive tracks differ (mono / stereo, or quality changed in between), there is a short gap.
+- Accessory: stop the music before running a game or a program that uses sound, the floppy
+  or interrupts, and before changing resolution.
+- Accessory: under TOS, moving to the next track requires the foreground program to give control
+  back to GEM (desktop, GEM programs). Under a full-screen TOS program, the current track plays to the end,
+  then the sound stops until you are back in GEM.
+
+## Troubleshooting
+
+- Create an empty `CEMPLAY.DBG` file next to the program (or at the root for the accessory),
+  reproduce the problem, quit (or close the window), then collect `CEMPLAY.LOG`.
+
+## Building
+
+m68k-atari-mint cross compiler by Vincent Rivière (gcc 4.6.4) with gemlib:
+
+```
+make
+```
+
+Both files are built into `build/`.
+
+The same `main.c` builds both versions: the accessory is compiled with `-DCEMP_ACC`.
+
+Sources:
+- `src/main.c`: GEM interface (program and accessory);
+- `src/engine.c`: audio engine;
+- `src/ce.c`: CosmosEx protocol;
+- `src/hw.c`: ACSI, DMA sound, microwire, cache;
+- `src/ymirq.S`: YM routine;
+- `src/playlist.c`: playlist;
+- `src/tags.c`: tag reading;
+- `src/charset.c`: accent conversion to the Atari character set;
+- `src/vis.c`: visualizer (VU meter, oscilloscope, FFT, waterfall);
+- `src/lang.c`: French and English texts.
+
+`tools/genvistab.py` regenerates the visualizer tables (sine, Hann window, logarithms).
+`tools/genymtab.py` regenerates the YM table from levels measured on a real ST (file `ym2149_fixed_vol.h` from the miniupnp/AtariST repository, data by Paulo Simoes).
+
+## License
+
+CEMPLAY: (c) 2026 - Atarinside.com. Distributed under the GNU GPL version 2 or (at your option) any later
+version: see the `LICENSE` file. The YM table is derived from measurements by Paulo Simoes included in
+the Hatari emulator, itself under GPL v2 or later.
+
+`cosmosex/ffmpeg` is not CEMPLAY: it is FFmpeg 3.2.2 (https://ffmpeg.org), built for Raspbian with
+`--enable-gpl`, hence under the GNU GPL. Its sources (`ffmpeg-3.2.2.tar.bz2`) are attached to the release,
+and the build options are given above.
+
+Credits: original idea, protocol and prototype by Thomas Bernard (nanard); ACSI code after Jookie (ce-atari);
+YM routine after tIn / newline.
