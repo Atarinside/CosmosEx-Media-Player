@@ -297,8 +297,11 @@ Sources:
 - `src/vis.c`: visualizer (VU meter, oscilloscope, FFT, waterfall);
 - `src/lang.c`: French and English texts.
 
-`tools/genvistab.py` regenerates the visualizer tables (sine, Hann window, logarithms).
-`tools/genymtab.py` regenerates the YM table from levels measured on a real ST (file `ym2149_fixed_vol.h` from the miniupnp/AtariST repository, data by Paulo Simoes).
+The precomputed tables (`src/vistab.inc`, `src/ymtab.inc`) are already in the repository: no need to regenerate them to build.
+The scripts are provided to rebuild them (Python 3, no external module, on any system):
+- `python3 tools/genvistab.py`: visualizer tables (sine, Hann window, logarithms);
+- `python3 tools/genymtab.py ym2149_fixed_vol.h src/ymtab.inc`: YM table, from levels measured on a real ST
+  (file `ym2149_fixed_vol.h` from the miniupnp/AtariST repository, `ym_digit` folder, data by Paulo Simoes).
 
 ## License
 

@@ -300,8 +300,11 @@ Sources :
 - `src/vis.c` : visualiseur (vumètre, oscilloscope, FFT, cascade) ;
 - `src/lang.c` : textes français et anglais.
 
-`tools/genvistab.py` régénère les tables du visualiseur (sinus, fenêtre de Hann, logarithmes).
-`tools/genymtab.py` régénère la table YM à partir des niveaux mesurés sur un vrai ST (fichier `ym2149_fixed_vol.h` du dépôt miniupnp/AtariST, données de Paulo Simoes).
+Les tables précalculées (`src/vistab.inc`, `src/ymtab.inc`) sont déjà dans le dépôt : inutile de les régénérer pour compiler.
+Les scripts sont fournis pour les refaire (Python 3, sans module externe, sur n'importe quel système) :
+- `python3 tools/genvistab.py` : tables du visualiseur (sinus, fenêtre de Hann, logarithmes) ;
+- `python3 tools/genymtab.py ym2149_fixed_vol.h src/ymtab.inc` : table YM, à partir des niveaux mesurés sur un vrai ST
+  (fichier `ym2149_fixed_vol.h` du dépôt miniupnp/AtariST, dossier `ym_digit`, données de Paulo Simoes).
 
 ## Licence
 
