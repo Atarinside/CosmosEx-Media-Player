@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.5
+# CEMPLAY - CosmosEx Media Player 1.5.1
 
 (c) 2026 - Atarinside.com, d'après `cemediap` de Thomas Bernard. Licence GNU GPL v2 ou ultérieure.
 
@@ -213,7 +213,7 @@ Les touches sont lues comme des caractères : elles suivent la disposition du cl
 À côté du programme, ou à la racine du disque de démarrage pour l'accessoire :
 - `CEMPLAY.INF` : volume, qualité, aléatoire, répétition, dernier dossier, numéro ACSI du CosmosEx, langue,
   visualiseur (ouvert ou non, mode, taille, collé ou non), position des fenêtres, hauteur de la liste.
-- `CEMPLAY.M3U` : la liste de lecture avec les titres, rechargée au démarrage.
+- `CEMPLAY.M3U` : la liste de lecture avec les titres, rechargée au démarrage (pas créée si la liste est vide).
 - `CEMPLAY.LOG` : journal de diagnostic, seulement si un fichier `CEMPLAY.DBG` (vide) est présent au même endroit.
 
 ## Ce qui change par rapport à cemediap

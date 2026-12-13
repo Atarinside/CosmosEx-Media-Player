@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.5
+# CEMPLAY - CosmosEx Media Player 1.5.1
 
 (c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
 
@@ -211,7 +211,7 @@ Keys are read as characters, so they follow the Atari's keyboard layout (AZERTY 
 Next to the program, or at the root of the boot drive for the accessory:
 - `CEMPLAY.INF`: volume, quality, shuffle, repeat, last folder, CosmosEx ACSI ID, language,
   visualizer (open or not, mode, size, snapped or not), window positions, list height.
-- `CEMPLAY.M3U`: the playlist with titles, reloaded at startup.
+- `CEMPLAY.M3U`: the playlist with titles, reloaded at startup (not created when the list is empty).
 - `CEMPLAY.LOG`: diagnostic log, only if an (empty) `CEMPLAY.DBG` file sits in the same place.
 
 ## What changes compared to cemediap

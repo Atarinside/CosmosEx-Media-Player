@@ -25,7 +25,7 @@
 #include "vis.h"
 
 #define APPNAME   "CosmosEx Media Player"
-#define VERSION   "1.5"
+#define VERSION   "1.5.1"
 #define INFNAME   "CEMPLAY.INF"
 #define AUTOLIST  "CEMPLAY.M3U"
 
@@ -263,7 +263,8 @@ static void save_settings(void)
     Fwrite((short)fh, strlen(buf), buf);
     Fclose((short)fh);
     path_join(f, app_dir, AUTOLIST);
-    pl_save_m3u(f);
+    if (pl_n > 0) pl_save_m3u(f);
+    else Fdelete(f);                          /* liste vide : pas de M3U vide, et pas d'ancienne liste rechargee */
 }
 
 /* ------------------------------------------------------------------ */
