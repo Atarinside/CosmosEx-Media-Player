@@ -155,17 +155,29 @@ MD5 of the 3.2.2 build from the official script, to check a copy (`md5sum /usr/l
 
 *b) Build it on the Raspberry*, with the ce-atari repository settings (`ffmpeg_build/Makefile`):
 1. On the PC, download `https://ffmpeg.org/releases/ffmpeg-3.2.2.tar.bz2` (still available),
-   then send it: `pscp ffmpeg-3.2.2.tar.bz2 USER@IP_ADDRESS:/tmp/`
-2. In the SSH session:
+   then send it: `pscp ffmpeg-3.2.2.tar.bz2 USER@IP_ADDRESS:/root/`
+2. Check the free space with `df -h`: the build needs room on the SD card (`/`), count on a few GB.
+   Don't build in `/tmp`, which can be too small ("No space left on device" error).
+3. In the SSH session, build on the SD card, in the background with a log file
+   (closing PuTTY won't stop it):
 
-        cd /tmp
-        tar xjf ffmpeg-3.2.2.tar.bz2
-        mkdir ffmpeg-build && cd ffmpeg-build
+        mkdir -p /root/ffbuild/tmp && cd /root/ffbuild
+        tar xjf /root/ffmpeg-3.2.2.tar.bz2
+        mkdir build && cd build
+        export TMPDIR=/root/ffbuild/tmp
         ../ffmpeg-3.2.2/configure --enable-gpl --disable-ffprobe --disable-ffserver --disable-debug --disable-doc --disable-libxcb --disable-xlib
-        make && make install-progs
+        nohup make > build.log 2>&1 &
 
-   The compiler (`gcc`, `make`) must be present on the Raspberry. Building takes a long time
-   (not measured). The result is installed as `/usr/local/bin/ffmpeg`.
+   `TMPDIR` makes the compiler write its temporary files on the SD card too.
+   Follow the progress with `tail -f build.log` (Ctrl+C to leave). Building takes well over
+   an hour on a CosmosEx. The compiler (`gcc`, `make`) must be present on the Raspberry.
+4. When `make` is finished without an "Error" line at the end of `build.log`, install and check:
+
+        cd /root/ffbuild/build
+        make install-progs
+        /usr/local/bin/ffmpeg -version | head -n 1
+
+   Then free the space: `rm -rf /root/ffbuild`.
 
 **3. Back it up (recommended).** Once ffmpeg is in place, keep a copy on the PC:
 

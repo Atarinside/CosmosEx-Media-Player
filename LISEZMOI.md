@@ -157,17 +157,29 @@ Empreinte MD5 de la version 3.2.2 du script officiel, pour vérifier une copie (
 
 *b) Le compiler sur le Raspberry*, avec les réglages du dépôt ce-atari (`ffmpeg_build/Makefile`) :
 1. Sur le PC, télécharger `https://ffmpeg.org/releases/ffmpeg-3.2.2.tar.bz2` (toujours disponible),
-   puis l'envoyer : `pscp ffmpeg-3.2.2.tar.bz2 UTILISATEUR@ADRESSE_IP:/tmp/`
-2. Dans la session SSH :
+   puis l'envoyer : `pscp ffmpeg-3.2.2.tar.bz2 UTILISATEUR@ADRESSE_IP:/root/`
+2. Vérifier la place libre avec `df -h` : la compilation a besoin d'espace sur la carte SD (`/`),
+   compter quelques Go. Ne pas compiler dans `/tmp`, qui peut être trop petit (erreur « No space left on device »).
+3. Dans la session SSH, compiler sur la carte SD, en arrière-plan avec un journal
+   (fermer PuTTY ne l'arrête pas) :
 
-        cd /tmp
-        tar xjf ffmpeg-3.2.2.tar.bz2
-        mkdir ffmpeg-build && cd ffmpeg-build
+        mkdir -p /root/ffbuild/tmp && cd /root/ffbuild
+        tar xjf /root/ffmpeg-3.2.2.tar.bz2
+        mkdir build && cd build
+        export TMPDIR=/root/ffbuild/tmp
         ../ffmpeg-3.2.2/configure --enable-gpl --disable-ffprobe --disable-ffserver --disable-debug --disable-doc --disable-libxcb --disable-xlib
-        make && make install-progs
+        nohup make > build.log 2>&1 &
 
-   Il faut que le compilateur (`gcc`, `make`) soit présent sur le Raspberry. La compilation est longue
-   (durée non mesurée). Le résultat est installé dans `/usr/local/bin/ffmpeg`.
+   `TMPDIR` fait écrire aussi les fichiers temporaires du compilateur sur la carte SD.
+   Suivre l'avancement avec `tail -f build.log` (Ctrl+C pour sortir). La compilation dure bien plus
+   d'une heure sur un CosmosEx. Il faut que le compilateur (`gcc`, `make`) soit présent sur le Raspberry.
+4. Quand `make` est terminé sans ligne « Error » à la fin de `build.log`, installer et vérifier :
+
+        cd /root/ffbuild/build
+        make install-progs
+        /usr/local/bin/ffmpeg -version | head -n 1
+
+   Puis libérer la place : `rm -rf /root/ffbuild`.
 
 **3. Le sauvegarder (conseillé).** Une fois ffmpeg en place, en garder une copie sur le PC :
 
