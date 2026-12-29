@@ -75,6 +75,19 @@ void pl_remove(int i)
 
 void pl_clear(void) { pl_n = 0; }
 
+/* echange deux pistes ; l'ordre aleatoire suit les pistes, pas les positions */
+void pl_swap(int a, int b)
+{
+    pl_item_t t;
+    int i;
+    if (a < 0 || b < 0 || a >= pl_n || b >= pl_n || a == b) return;
+    t = pl[a]; pl[a] = pl[b]; pl[b] = t;
+    for (i = 0; i < pl_n; i++) {
+        if (order[i] == a) order[i] = (short)b;
+        else if (order[i] == b) order[i] = (short)a;
+    }
+}
+
 static int cmp_names(const void *a, const void *b)
 {
     return strcmp((const char *)a, (const char *)b);

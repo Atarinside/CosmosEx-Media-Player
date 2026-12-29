@@ -40,12 +40,11 @@ static const char *fr[S_COUNT] = {
     /* FS_ADDDIR      */ "Choisir un fichier du dossier",
     /* A_DIR_NOTCE    */ "[1][Ce dossier n'est pas sur|un lecteur du CosmosEx.][ OK ]",
     /* S_FILES_FMT    */ "%d fichier(s) ajout\x82(s)",
-    /* S_STOPFIRST    */ "Piste en cours : arr\x88tez d'abord",
     /* A_CLEAR        */ "[2][Vider la liste de lecture ?][Vider|Annuler]",
     /* FS_OPEN        */ "Ouvrir une liste M3U",
     /* A_CANTREAD     */ "[1][Impossible de lire|cette liste.][ OK ]",
     /* S_TRACKS_FMT   */ "%d piste(s) ajout\x82" "e(s)",
-    /* FS_SAVE        */ "Enregistrer la liste (M3U)",
+    /* FS_SAVE        */ "Enregistrer une liste M3U",
     /* S_DEFLIST      */ "LISTE.M3U",
     /* A_CANTWRITE    */ "[1][Impossible d'\x82" "crire|la liste.][ OK ]",
     /* S_SAVED        */ "Liste enregistr\x82" "e",
@@ -67,6 +66,10 @@ static const char *fr[S_COUNT] = {
     /* E_UNKNOWN      */ "erreur inconnue",
     /* A_ACC_BUSY     */ "[3][CEMPLAY.ACC est en service|(fen\x88tre ouverte ou lecture|en cours). Arr\x88tez-le, fermez|sa fen\x88tre, puis relancez|CEMPLAY.PRG.][Quitter]",
     /* A_PRG_BUSY     */ "[3][CEMPLAY.PRG est en cours.|Les deux versions ne peuvent|pas jouer en m\x88me temps :|quittez d'abord CEMPLAY.PRG.][ OK ]",
+    /* A_EMPTYSAVE    */ "[1][La liste est vide :|rien \x85 enregistrer.][ OK ]",
+    /* A_OVERWRITE    */ "[2][Ce fichier existe d\x82j\x85.|Le remplacer ?][Oui|Non]",
+    /* A_DUPFILE      */ "[1][Ce fichier est d\x82j\x85|dans la liste.][ OK ]",
+    /* A_ARGMODE      */ "[2][Fichier ouvert au lancement :|Ajouter = en fin de liste|Nouvelle = liste \x85 part|Remplacer = devient la liste|habituelle (CEMPLAY.M3U)][Ajouter|Nouvelle|Remplacer]",
 };
 
 static const char *en[S_COUNT] = {
@@ -102,12 +105,11 @@ static const char *en[S_COUNT] = {
     /* FS_ADDDIR      */ "Pick any file in the folder",
     /* A_DIR_NOTCE    */ "[1][This folder is not on|a CosmosEx drive.][ OK ]",
     /* S_FILES_FMT    */ "%d file(s) added",
-    /* S_STOPFIRST    */ "Track is playing: stop it first",
     /* A_CLEAR        */ "[2][Clear the playlist?][Clear|Cancel]",
     /* FS_OPEN        */ "Open an M3U playlist",
     /* A_CANTREAD     */ "[1][Cannot read|this playlist.][ OK ]",
     /* S_TRACKS_FMT   */ "%d track(s) added",
-    /* FS_SAVE        */ "Save the playlist (M3U)",
+    /* FS_SAVE        */ "Save an M3U playlist",
     /* S_DEFLIST      */ "LIST.M3U",
     /* A_CANTWRITE    */ "[1][Cannot write|the playlist.][ OK ]",
     /* S_SAVED        */ "Playlist saved",
@@ -129,6 +131,10 @@ static const char *en[S_COUNT] = {
     /* E_UNKNOWN      */ "unknown error",
     /* A_ACC_BUSY     */ "[3][CEMPLAY.ACC is in use|(window open or playing).|Stop it, close its window,|then run CEMPLAY.PRG again.][Quit]",
     /* A_PRG_BUSY     */ "[3][CEMPLAY.PRG is running.|Both versions cannot play|at the same time:|quit CEMPLAY.PRG first.][ OK ]",
+    /* A_EMPTYSAVE    */ "[1][The playlist is empty:|nothing to save.][ OK ]",
+    /* A_OVERWRITE    */ "[2][This file already exists.|Overwrite it?][Yes|No]",
+    /* A_DUPFILE      */ "[1][This file is already|in the playlist.][ OK ]",
+    /* A_ARGMODE      */ "[2][File opened at startup:|Append = at the end of list|New = separate list|Replace = becomes the usual|list (CEMPLAY.M3U)][Append|New|Replace]",
 };
 
 const char *tr(int id)

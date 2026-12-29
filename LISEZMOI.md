@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.5.1
+# CEMPLAY - CosmosEx Media Player 1.6
 
 (c) 2026 - Atarinside.com, d'après `cemediap` de Thomas Bernard. Licence GNU GPL v2 ou ultérieure.
 
@@ -34,8 +34,11 @@ que CEMPLAY remplace.
    Le lecteur de configuration du CosmosEx est en lecture seule : le programme y fonctionne,
    mais il ne pourra pas sauvegarder ses réglages ni la liste.
 2. Lancer `CEMPLAY.PRG`. Si la liste de lecture enregistrée n'est pas vide, le premier morceau démarre tout seul.
-3. Facultatif : pour lancer la lecture d'un MP3 par double-clic, utiliser *Options > Installer une application*
-   sur `CEMPLAY.PRG`, avec le type de document `MP3` (puis `OGG`, `FLA`...).
+3. Facultatif : pour lancer la lecture d'un fichier par double-clic, utiliser *Options > Installer une application*
+   sur `CEMPLAY.PRG`, avec le type de document `MP3` (puis `OGG`, `FLA`, `M3U`...).
+   Un fichier M3U ouvert par double-clic est chargé comme liste de lecture, depuis n'importe quel lecteur
+   (seuls les morceaux qu'il contient doivent être sur un lecteur CosmosEx). Ce que devient la liste habituelle
+   se règle avec le bouton **réglages** (voir « La fenêtre »).
 
 **Accessoire**
 1. Copier `CEMPLAY.ACC` à la racine du disque de démarrage (par exemple `C:\`), puis redémarrer.
@@ -56,27 +59,43 @@ Sur une machine à 1 Mo, l'accessoire et le programme ne tiennent pas ensemble e
 ## La fenêtre
 
 - **Ligne 1** : titre du morceau (tag), sinon nom du fichier. S'il est trop long, il défile.
-- **Ligne 2** : artiste / album, sinon chemin.
-- **Ligne 3** : état, temps écoulé, numéro de piste, fréquence, stéréo/mono.
+- **Ligne 2** : artiste / album, sinon chemin. Elle défile aussi si elle est trop longue.
+- **Ligne 3** : état, temps écoulé, numéro de piste, fréquence de la piste en cours, stéréo/mono.
+  Un nouveau réglage de qualité n'apparaît que sur son bouton jusqu'à la piste suivante.
 - **Boutons** : précédent, lecture/pause (un seul bouton : il montre ▶ à l'arrêt ou en pause, ‖ pendant
-  la lecture), stop, suivant, visualiseur, puis volume (`-` / barre / `+`).
+  la lecture), stop, suivant, visualiseur, réglages, puis volume (`-` / barre / `+`).
+  À l'arrêt, précédent et suivant ne font que déplacer la sélection ; lecture lance ensuite cette piste.
+  Lecture avec une liste vide ouvre **+Fich**.
   Le volume a 20 crans de 2 dB : tout à gauche, le son est coupé ; tout à droite, volume maximal.
   Le pourcentage est affiché dans la barre. On peut cliquer directement dans la barre.
   Le volume enregistré est appliqué au lancement, à l'ouverture de l'accessoire et à chaque début de lecture
   (un autre programme, ou le panneau de contrôle, peut l'avoir changé entre-temps) :
   l'affichage correspond toujours au réglage réel.
+- **Réglages** (trois curseurs) : ce que devient la liste habituelle (`CEMPLAY.M3U`) quand le programme est
+  lancé par double-clic sur un fichier (MP3, M3U...) :
+  - **Ajouter** : le fichier, ou les morceaux de la liste, s'ajoutent à la fin de la liste habituelle ;
+  - **Nouvelle** (par défaut) : le fichier ouvert forme une liste à part, et `CEMPLAY.M3U` n'est pas écrasé
+    en quittant : la liste habituelle revient au lancement suivant ;
+  - **Remplacer** : le fichier ouvert devient la nouvelle liste habituelle.
+
+  Le choix est mémorisé dans `CEMPLAY.INF` (`ARGMODE=0`, `1` ou `2`). Le bouton est grisé dans l'accessoire,
+  qui n'est jamais lancé par double-clic.
 - **Titre de la fenêtre** : nom et numéro de version.
 - **Aléatoire**, **Rép.** (non / tout / 1 piste), **qualité** (50 ou 25 kHz en DMA, 15 ou 10 kHz sur YM),
   **FR/EN** (langue), **?** (informations).
 - **Liste** : clic = sélection, double-clic = lecture. Le morceau en cours est marqué par une flèche.
   L'ascenseur de la fenêtre fait défiler la liste.
-- **+Fich** ajoute un fichier. **+Dos.** ajoute tous les fichiers audio d'un dossier (choisir n'importe quel fichier du dossier).
-  **Suppr** retire la ligne sélectionnée. **Vider** vide la liste.
-  **Ouvr.** et **Sauv.** chargent et enregistrent une liste au format M3U.
+- **+Fich** ajoute un fichier ; un fichier déjà dans la liste est refusé avec un message.
+  **+Dos.** ajoute tous les fichiers audio d'un dossier (choisir n'importe quel fichier du dossier) ; ceux déjà
+  dans la liste sont ignorés. **Suppr** retire la ligne sélectionnée ; si c'est la piste en cours, la lecture
+  passe à la suivante. **Vider** vide la liste. **Maj + flèches haut / bas** déplacent la piste sélectionnée.
+  **Ouvr.** et **Sauv.** chargent et enregistrent une liste au format M3U. **Sauv.** refuse une liste vide,
+  et demande confirmation avant d'écraser un fichier existant.
 
-**Hauteur** : la poignée au bout de la rangée du bas (trois petites diagonales, à droite de **Sauv.**)
-règle le nombre de lignes de la liste, de 3 au maximum que permet l'écran. Les boutons du haut ne bougent
-pas ; la rangée du bas suit le bas de la liste. La largeur ne change pas. Le réglage est mémorisé.
+**Taille** : la poignée dans le coin en bas à droite (trois petites diagonales, à droite de **Sauv.**) règle
+la hauteur (nombre de lignes de la liste, de 3 au maximum que permet l'écran) et la largeur (de la largeur
+normale jusqu'à celle de l'écran, 120 caractères au plus). Les boutons ne bougent pas : la largeur en plus
+profite aux textes et à la liste, et la rangée du bas suit le bas de la liste. La taille est mémorisée.
 
 La fenêtre se déplace comme n'importe quelle fenêtre GEM. La fermer quitte le programme ;
 dans l'accessoire, elle se ferme simplement et la musique continue.
@@ -96,7 +115,7 @@ dépasser l'écran. Elle est mémorisée dans `CEMPLAY.INF`.
 
 **Aimant** : en déplaçant le visualiseur près d'un bord de la fenêtre principale (moins de 12 points),
 il s'y colle (dessous, dessus, à droite ou à gauche, aligné sur un coin si on en est proche). Collé,
-il suit la fenêtre principale quand on la déplace ou qu'on change sa hauteur. Pour le détacher, il suffit
+il suit la fenêtre principale quand on la déplace ou qu'on change sa taille. Pour le détacher, il suffit
 de l'éloigner. L'état collé est mémorisé.
 
 Pas de visualiseur sur ST sans son DMA : le bouton est grisé. En couleur, les barres passent du vert
@@ -202,9 +221,10 @@ Les titres trouvés sont enregistrés dans la liste M3U : au chargement suivant,
 |---|---|
 | Espace | Lecture / pause |
 | S | Stop |
-| N ou flèche droite | Piste suivante |
-| P ou flèche gauche | Piste précédente (ou début du morceau après 3 s) |
+| N ou flèche droite | Piste suivante (à l'arrêt : la sélectionner) |
+| P ou flèche gauche | Piste précédente, ou début du morceau après 3 s (à l'arrêt : la sélectionner) |
 | Flèches haut / bas | Déplacer la sélection |
+| Maj + flèches haut / bas | Déplacer la piste sélectionnée |
 | Return / Enter | Lire la piste sélectionnée |
 | Delete | Retirer la piste sélectionnée |
 | + / - | Volume |
@@ -224,7 +244,8 @@ Les touches sont lues comme des caractères : elles suivent la disposition du cl
 
 À côté du programme, ou à la racine du disque de démarrage pour l'accessoire :
 - `CEMPLAY.INF` : volume, qualité, aléatoire, répétition, dernier dossier, numéro ACSI du CosmosEx, langue,
-  visualiseur (ouvert ou non, mode, taille, collé ou non), position des fenêtres, hauteur de la liste.
+  visualiseur (ouvert ou non, mode, taille, collé ou non), position des fenêtres, hauteur et largeur de la fenêtre,
+  réglage du double-clic.
 - `CEMPLAY.M3U` : la liste de lecture avec les titres, rechargée au démarrage (pas créée si la liste est vide).
 - `CEMPLAY.LOG` : journal de diagnostic, seulement si un fichier `CEMPLAY.DBG` (vide) est présent au même endroit.
 
@@ -266,7 +287,10 @@ Sous émulateur Hatari 2.4.1 avec EmuTOS 1.3 :
 - bouton unique lecture/pause, lecture automatique du premier morceau au lancement ;
 - hauteur de la fenêtre, aimant du visualiseur (collage, suivi, réglages mémorisés) ;
 - refus de lancer le programme quand l'accessoire joue ;
-- recherche du CosmosEx avec un vrai disque ACSI sur le bus.
+- recherche du CosmosEx avec un vrai disque ACSI sur le bus ;
+- version 1.6 : bouton réglages et ses 3 modes, MP3 et M3U passés au lancement, largeur de la fenêtre,
+  Maj + flèches, précédent / suivant à l'arrêt, suppression de la piste en cours, liste vide, messages
+  d'écrasement et de doublon, fréquence de la piste en cours, filtre `*.M3U` dès le premier usage.
 
 Hatari n'émule pas le CosmosEx : ces tests utilisent un son de synthèse à la place du flux.
 

@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.5.1
+# CEMPLAY - CosmosEx Media Player 1.6
 
 (c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
 
@@ -32,8 +32,11 @@ Requirement: ffmpeg must be present on the CosmosEx, as `/usr/local/bin/ffmpeg` 
    The CosmosEx config drive is read-only: the program runs from there,
    but cannot save its settings or the playlist.
 2. Run `CEMPLAY.PRG`. If the saved playlist is not empty, the first track starts by itself.
-3. Optional: to play an MP3 by double-clicking it, use *Options > Install application*
-   on `CEMPLAY.PRG`, with document type `MP3` (then `OGG`, `FLA`...).
+3. Optional: to play a file by double-clicking it, use *Options > Install application*
+   on `CEMPLAY.PRG`, with document type `MP3` (then `OGG`, `FLA`, `M3U`...).
+   A double-clicked M3U file is opened as a playlist, from any drive (only the tracks it lists
+   must be on a CosmosEx drive). What happens to the usual list is set with the **settings** button
+   (see "The window").
 
 **Accessory**
 1. Copy `CEMPLAY.ACC` to the root of the boot drive (for example `C:\`), then reboot.
@@ -54,27 +57,43 @@ On a 1 MB machine, the accessory and the program do not fit in memory together
 ## The window
 
 - **Line 1**: track title (tag), otherwise the file name. If it is too long, it scrolls.
-- **Line 2**: artist / album, otherwise the path.
-- **Line 3**: state, elapsed time, track number, sample rate, stereo/mono.
+- **Line 2**: artist / album, otherwise the path. It scrolls too when it is too long.
+- **Line 3**: state, elapsed time, track number, sample rate of the track playing, stereo/mono.
+  A new quality setting only shows on its button until the next track.
 - **Buttons**: previous, play/pause (a single button: it shows ▶ when stopped or paused, ‖ while
-  playing), stop, next, visualizer, then volume (`-` / bar / `+`).
+  playing), stop, next, visualizer, settings, then volume (`-` / bar / `+`).
+  When stopped, previous and next only move the selection; play then starts that track.
+  Play with an empty list opens **+File**.
   Volume has 20 steps of 2 dB: far left is muted, far right is full volume.
   The percentage is shown in the bar. You can click directly in the bar.
   The saved volume is applied at startup, when the accessory opens and at every playback start
   (another program, or the control panel, may have changed it in between):
   the display always matches the real setting.
+- **Settings** (three sliders): what happens to the usual list (`CEMPLAY.M3U`) when the program is
+  started by double-clicking a file (MP3, M3U...):
+  - **Append**: the file, or the tracks of the playlist, are added at the end of the usual list;
+  - **New** (default): the opened file makes a separate list, and `CEMPLAY.M3U` is not overwritten
+    when quitting: the usual list comes back next time;
+  - **Replace**: the opened file becomes the new usual list.
+
+  The choice is saved in `CEMPLAY.INF` (`ARGMODE=0`, `1` or `2`). The button is greyed out in the accessory,
+  which is never started by a double-click.
 - **Window title**: name and version number.
 - **Shuffle**, **Rep** (off / all / one track), **quality** (50 or 25 kHz with DMA sound, 15 or 10 kHz on the YM),
   **FR/EN** (language), **?** (info).
 - **Playlist**: click = select, double-click = play. The current track is marked with an arrow.
   The window's scroll bar scrolls the list.
-- **+File** adds one file. **+Dir** adds every audio file of a folder (pick any file in that folder).
-  **Del** removes the selected line. **Clear** empties the list.
-  **Open** and **Save** load and save an M3U playlist.
+- **+File** adds one file; a file already in the list is refused with a message.
+  **+Dir** adds every audio file of a folder (pick any file in that folder); files already in the list are skipped.
+  **Del** removes the selected line; if it is the track playing, playback moves on to the next one.
+  **Clear** empties the list. **Shift + up / down arrows** move the selected track.
+  **Open** and **Save** load and save an M3U playlist. **Save** refuses an empty list,
+  and asks before overwriting an existing file.
 
-**Height**: the grip at the end of the bottom row (three small diagonals, right of **Save**)
-sets the number of list lines, from 3 to the maximum the screen allows. The top buttons do not move;
-the bottom row follows the bottom of the list. The width does not change. The setting is saved.
+**Size**: the grip in the bottom-right corner (three small diagonals, right of **Save**) sets the height
+(number of list lines, from 3 to the maximum the screen allows) and the width (from the normal width up to
+the screen width, 120 characters at most). The buttons do not move: the extra width goes to the texts and
+the list, and the bottom row follows the bottom of the list. The size is saved.
 
 The window can be moved like any GEM window. Closing it quits the program;
 in the accessory it just closes and the music keeps playing.
@@ -94,7 +113,7 @@ never larger than the screen. It is saved in `CEMPLAY.INF`.
 
 **Magnet**: move the visualizer close to an edge of the main window (less than 12 pixels) and it snaps to it
 (below, above, right or left, aligned to a corner when close to one). While snapped, it follows the main
-window when that one is moved or its height changes. To detach it, just move it away. The snapped state is saved.
+window when that one is moved or resized. To detach it, just move it away. The snapped state is saved.
 
 No visualizer on an ST without DMA sound: the button is greyed out. In colour, bars go from green
 to yellow to red, using the system colours: the desktop palette is not changed.
@@ -200,9 +219,10 @@ The titles found are saved in the M3U playlist, so they show up immediately next
 |---|---|
 | Space | Play / pause |
 | S | Stop |
-| N or right arrow | Next track |
-| P or left arrow | Previous track (or start of the track after 3 s) |
+| N or right arrow | Next track (when stopped: select it) |
+| P or left arrow | Previous track, or start of the track after 3 s (when stopped: select it) |
 | Up / down arrows | Move the selection |
+| Shift + up / down arrows | Move the selected track |
 | Return / Enter | Play the selected track |
 | Delete | Remove the selected track |
 | + / - | Volume |
@@ -222,7 +242,8 @@ Keys are read as characters, so they follow the Atari's keyboard layout (AZERTY 
 
 Next to the program, or at the root of the boot drive for the accessory:
 - `CEMPLAY.INF`: volume, quality, shuffle, repeat, last folder, CosmosEx ACSI ID, language,
-  visualizer (open or not, mode, size, snapped or not), window positions, list height.
+  visualizer (open or not, mode, size, snapped or not), window positions, window height and width,
+  double-click setting.
 - `CEMPLAY.M3U`: the playlist with titles, reloaded at startup (not created when the list is empty).
 - `CEMPLAY.LOG`: diagnostic log, only if an (empty) `CEMPLAY.DBG` file sits in the same place.
 
@@ -263,7 +284,10 @@ Under the Hatari 2.4.1 emulator with EmuTOS 1.3:
 - single play/pause button, first track played automatically at startup;
 - window height, visualizer magnet (snapping, following, saved settings);
 - program refusing to start while the accessory is playing;
-- CosmosEx detection with a real ACSI hard disk on the bus.
+- CosmosEx detection with a real ACSI hard disk on the bus;
+- version 1.6: settings button and its 3 modes, MP3 and M3U passed at startup, window width,
+  Shift + arrows, previous / next when stopped, deleting the track playing, empty list, overwrite
+  and duplicate messages, rate shown for the track playing, `*.M3U` filter from the first use.
 
 Hatari does not emulate the CosmosEx, so these tests use a synthetic sound instead of the stream.
 

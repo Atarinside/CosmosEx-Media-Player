@@ -25,7 +25,7 @@
 #include "vis.h"
 
 #define APPNAME   "CosmosEx Media Player"
-#define VERSION   "1.5.1"
+#define VERSION   "1.6"
 #define INFNAME   "CEMPLAY.INF"
 #define AUTOLIST  "CEMPLAY.M3U"
 
@@ -78,6 +78,11 @@ static int         g_quit;              /* demande de fin du programme */
 #define VGRIP 12                            /* cote de la poignee de redimensionnement (coin bas droit) */
 static short vis_wh = -1;
 static int   vis_want;                  /* ouverte (memorise dans l'INF) */
+/* fichier passe au lancement (double-clic) : 0 = ajoute a la liste habituelle,
+ * 1 = liste a part (CEMPLAY.M3U garde), 2 = nouvelle liste habituelle */
+enum { ARG_ADD, ARG_NEW, ARG_REPLACE };
+static int   arg_mode = ARG_NEW;
+static int   keep_autolist;             /* ne pas reecrire CEMPLAY.M3U en quittant */
 static int   vis_mode;
 static short vis_x = -1, vis_y = -1;
 static short vwork_x, vwork_y, vwork_w, vwork_h;
@@ -97,15 +102,16 @@ static int   vis_dock;
 static short dock_off;                  /* decalage le long du bord colle */
 static void  vis_follow(void);
 static void  main_resize_drag(void);
+static void  act_add_file(void);
 static int   dock_pos(short w, short h, short *x, short *y);
 static char  vis_title[40];
 static short ncolors = 2;
 static int   has_blitter;
 
-/* titre defilant */
-static int   marq_off;
-static long  marq_next;
-static char  marq_key[PL_DISP];
+/* lignes defilantes (titre et artiste / album) */
+#define MARQ_LEN (PL_PATH + 8)
+typedef struct { int off; long next; char key[MARQ_LEN]; } marq_t;
+static marq_t marq_t1, marq_t2;
 static int event_step(long timer);
 static void vis_set_title(void);
 static void toggle_vis(void);
@@ -148,10 +154,15 @@ static short n_lines;
 static short max_lines;           /* lignes de liste que permet l'ecran */
 static short want_lines;          /* lignes choisies a la souris (0 = le maximum) */
 static short W, H;
+static short W0;                 /* largeur de base : les boutons restent places dessus */
 static short cols = 38;          /* largeur utile en caracteres */
+static short want_cols;          /* largeur choisie a la souris, en caracteres (0 = largeur de base) */
+static short max_cols;           /* largeur maximale que permet l'ecran */
+#define COLS_BASE 38
+#define COLS_MAX  120
 
 /* boutons */
-enum { B_PREV, B_PLAY, B_STOP, B_NEXT, B_VIS, B_VOLM, B_VOLBAR, B_VOLP,
+enum { B_PREV, B_PLAY, B_STOP, B_NEXT, B_VIS, B_OPT, B_VOLM, B_VOLBAR, B_VOLP,
        B_SHUF, B_REP, B_QUAL, B_LANG, B_INFO,
        B_ADDF, B_ADDD, B_DEL, B_CLR, B_LOAD, B_SAVE, B_COUNT };
 static GRECT btn[B_COUNT];
@@ -240,6 +251,8 @@ static void load_settings(void)
         else if (!strncmp(p, "VISMODE=", 8)) vis_mode = atoi(p + 8) % VIS_NMODES;
         else if (!strncmp(p, "WINPOS=", 7)) { char *c = strchr(p, ','); win_x = (short)atoi(p + 7); win_y = c ? (short)atoi(c + 1) : -1; }
         else if (!strncmp(p, "WINLINES=", 9)) want_lines = (short)atoi(p + 9);
+        else if (!strncmp(p, "WINCOLS=", 8)) want_cols = (short)atoi(p + 8);
+        else if (!strncmp(p, "ARGMODE=", 8)) { arg_mode = atoi(p + 8); if (arg_mode < 0 || arg_mode > 2) arg_mode = ARG_NEW; }
         else if (!strncmp(p, "VISDOCK=", 8)) { char *c = strchr(p, ','); vis_dock = atoi(p + 8); dock_off = c ? (short)atoi(c + 1) : 0; if (vis_dock < 0 || vis_dock > 4) vis_dock = 0; }
         else if (!strncmp(p, "VISSIZE=", 8)) { char *c = strchr(p, ','); vis_sw = (short)atoi(p + 8); vis_sh = c ? (short)atoi(c + 1) : 0; }
         else if (!strncmp(p, "VISPOS=", 7)) { char *c = strchr(p, ','); vis_x = (short)atoi(p + 7); vis_y = c ? (short)atoi(c + 1) : -1; }
@@ -248,20 +261,21 @@ static void load_settings(void)
 
 static void save_settings(void)
 {
-    char f[PL_PATH + 16], buf[400];
+    char f[PL_PATH + 16], buf[512];
     long fh;
     short w, h;
     /* positions des fenetres ouvertes */
     if (wh >= 0) wind_get(wh, WF_CURRXYWH, &win_x, &win_y, &w, &h);
     if (vis_wh >= 0) wind_get(vis_wh, WF_CURRXYWH, &vis_x, &vis_y, &w, &h);
     path_join(f, app_dir, INFNAME);
-    sprintf(buf, "VOLUME=%d\r\nQUAL=%d\r\nSHUF=%d\r\nREP=%d\r\nDIR=%s\r\nCEID=%d\r\nLANG=%s\r\nVIS=%d\r\nVISMODE=%d\r\nWINPOS=%d,%d\r\nVISPOS=%d,%d\r\nVISSIZE=%d,%d\r\nWINLINES=%d\r\nVISDOCK=%d,%d\r\n",
+    sprintf(buf, "VOLUME=%d\r\nQUAL=%d\r\nSHUF=%d\r\nREP=%d\r\nDIR=%s\r\nCEID=%d\r\nLANG=%s\r\nVIS=%d\r\nVISMODE=%d\r\nWINPOS=%d,%d\r\nVISPOS=%d,%d\r\nVISSIZE=%d,%d\r\nWINLINES=%d\r\nWINCOLS=%d\r\nVISDOCK=%d,%d\r\nARGMODE=%d\r\n",
             volume, quality, shuffle, repeat_mode, last_dir, ce_id, lang ? "EN" : "FR", vis_want, vis_mode,
-            win_x, win_y, vis_x, vis_y, vis_sw, vis_sh, want_lines, vis_dock, dock_off);
+            win_x, win_y, vis_x, vis_y, vis_sw, vis_sh, want_lines, want_cols, vis_dock, dock_off, arg_mode);
     fh = Fcreate(f, 0);
     if (fh < 0) return;                       /* lecteur en lecture seule : tant pis */
     Fwrite((short)fh, strlen(buf), buf);
     Fclose((short)fh);
+    if (keep_autolist) return;                /* liste ouverte par double-clic : la liste habituelle reste */
     path_join(f, app_dir, AUTOLIST);
     if (pl_n > 0) pl_save_m3u(f);
     else Fdelete(f);                          /* liste vide : pas de M3U vide, et pas d'ancienne liste rechargee */
@@ -288,6 +302,15 @@ static const char *quality_label(void)
     return quality ? "15 kHz" : "10 kHz";
 }
 
+/* frequence de la piste en cours (le reglage ne s'applique qu'a la piste suivante) */
+static const char *playing_rate_label(void)
+{
+    static char s[12];
+    if (ps != PS_PLAY || E.rate <= 0) return quality_label();
+    sprintf(s, "%d kHz", (int)((E.rate + 500) / 1000));
+    return s;
+}
+
 /* ------------------------------------------------------------------ */
 /* geometrie                                                           */
 /* ------------------------------------------------------------------ */
@@ -299,8 +322,15 @@ static void layout(void)
     wind_get(0, WF_WORKXYWH, &dx, &dy, &dw, &dh);
     wind_calc(WC_BORDER, WKIND, 100, 100, 200, 200, &bx, &by, &bw2, &bh2);
     ow = bw2 - 200; oh = bh2 - 200;           /* epaisseur des bordures + ascenseur + titre */
-    W = 38 * cw + 2 * pad;
-    if (W > dw - ow) W = dw - ow;
+    W0 = COLS_BASE * cw + 2 * pad;
+    if (W0 > dw - ow) W0 = dw - ow;
+    max_cols = (dw - ow - 2 * pad) / cw;
+    if (max_cols > COLS_MAX) max_cols = COLS_MAX;
+    W = W0;
+    if (want_cols > 0) {
+        short c = want_cols > max_cols ? max_cols : want_cols;
+        if (c * cw + 2 * pad > W0) W = c * cw + 2 * pad;
+    }
     cols = (W - 2 * pad) / cw;
     y_title  = pad;
     y_artist = y_title + ch + 2;
@@ -326,24 +356,24 @@ static void layout(void)
     /* transport */
     x = pad;
     {
-        short tw = (cols >= 38) ? 4 * cw : 3 * cw + 4;     /* boutons un peu plus etroits en basse resolution */
-        for (i = B_PREV; i <= B_VIS; i++) { rc_set(&btn[i], x, y_btn, tw, h_btn); x += tw + gap; }
+        short tw = ((W0 - 2 * pad) / cw >= COLS_BASE) ? 4 * cw : 3 * cw + 4;  /* plus etroits en basse resolution */
+        for (i = B_PREV; i <= B_OPT; i++) { rc_set(&btn[i], x, y_btn, tw, h_btn); x += tw + gap; }
     }
     x += 4;
     rc_set(&btn[B_VOLM], x, y_btn, 2 * cw, h_btn);
-    rc_set(&btn[B_VOLP], W - pad - 2 * cw, y_btn, 2 * cw, h_btn);
-    rc_set(&btn[B_VOLBAR], x + 2 * cw + 4, y_btn + 2, (W - pad - 2 * cw - 4) - (x + 2 * cw + 4), h_btn - 4);
+    rc_set(&btn[B_VOLP], W0 - pad - 2 * cw, y_btn, 2 * cw, h_btn);
+    rc_set(&btn[B_VOLBAR], x + 2 * cw + 4, y_btn + 2, (W0 - pad - 2 * cw - 4) - (x + 2 * cw + 4), h_btn - 4);
 
     /* options */
     x = pad;
     rc_set(&btn[B_SHUF], x, y_tog, 10 * cw, h_tog); x += 10 * cw + gap;
     rc_set(&btn[B_REP],  x, y_tog, 11 * cw, h_tog); x += 11 * cw + gap;
     rc_set(&btn[B_QUAL], x, y_tog, 7 * cw, h_tog);
-    rc_set(&btn[B_INFO], W - pad - 3 * cw, y_tog, 3 * cw, h_tog);
-    rc_set(&btn[B_LANG], W - pad - 6 * cw - gap, y_tog, 3 * cw, h_tog);
+    rc_set(&btn[B_INFO], W0 - pad - 3 * cw, y_tog, 3 * cw, h_tog);
+    rc_set(&btn[B_LANG], W0 - pad - 6 * cw - gap, y_tog, 3 * cw, h_tog);
 
     /* liste */
-    wq = (W - 2 * pad - 6 * gap - cw) / 6;        /* place pour la poignee (largeur d'un caractere) */
+    wq = (W0 - 2 * pad - 6 * gap - cw) / 6;       /* place pour la poignee (largeur d'un caractere) */
     x = pad;
     for (i = B_ADDF; i <= B_SAVE; i++) { rc_set(&btn[i], x, y_bot, wq, h_bot); x += wq + gap; }
 }
@@ -388,9 +418,9 @@ static void hline(short x1, short x2, short y)
 
 static void text_at(short x, short y, const char *s, short color, int maxchars)
 {
-    char tmp[64];
+    char tmp[COLS_MAX + 4];
     int n = (int)strlen(s);
-    if (maxchars > 63) maxchars = 63;
+    if (maxchars > COLS_MAX) maxchars = COLS_MAX;
     if (n > maxchars) n = maxchars;
     memcpy(tmp, s, n);
     tmp[n] = 0;
@@ -447,6 +477,17 @@ static void draw_icon(int id, GRECT *r, short color)
     case B_STOP:
         fill_rect(cx - s + 1, cy - s + 1, 2 * s - 1, 2 * s - 1, color);
         break;
+    case B_OPT:                            /* reglages : trois curseurs */
+        {
+            static const short kx[3] = { 2, -3, 1 };
+            short k, y0 = cy - s + 1, dy = s - 1 > 2 ? s - 1 : 2;
+            for (k = 0; k < 3; k++) {
+                short y = y0 + k * dy;
+                fill_rect(cx - 6, y, 13, 1, color);
+                fill_rect(cx + kx[k] - 1, y - 1, 3, 3, color);
+            }
+        }
+        break;
     case B_PREV:
         fill_rect(cx - s, cy - s, 2, 2 * s + 1, color);
         p[0] = cx + s; p[1] = cy - s;
@@ -479,6 +520,19 @@ static void draw_button(int id, const char *label, int inverted)
     } else {
         draw_icon(id, r, fg);
     }
+}
+
+/* bouton sans effet : trame blanche par-dessus */
+static void grey_button(int id)
+{
+    GRECT *r = &btn[id];
+    short p[4];
+    draw_button(id, 0, 0);
+    vsf_interior(vh, FIS_PATTERN); vsf_style(vh, 2); vsf_color(vh, WHITE_C); vsf_perimeter(vh, 0);
+    vswr_mode(vh, MD_TRANS);
+    p[0] = ox + r->g_x + 1; p[1] = oy + r->g_y + 1; p[2] = ox + r->g_x + r->g_w - 2; p[3] = oy + r->g_y + r->g_h - 2;
+    v_bar(vh, p);
+    vswr_mode(vh, MD_REPLACE);
 }
 
 static void fmt_time(char *out, u32 secs)
@@ -521,7 +575,7 @@ static void draw_status_line(void)
     else st = tr(S_STOPPED);
     fmt_time(t, elapsed_secs());
     if (pl_n)
-        sprintf(s, "%-8s %s  %d/%d  %s%s", st, t, cur >= 0 ? cur + 1 : 0, pl_n, quality_label(),
+        sprintf(s, "%-8s %s  %d/%d  %s%s", st, t, cur >= 0 ? cur + 1 : 0, pl_n, playing_rate_label(),
                 (ps == PS_PLAY && E.out == ENG_DMA) ? (E.stereo ? " st" : " mono") : "");
     else
         sprintf(s, "%-8s  %s", st, tr(S_EMPTYLIST));
@@ -563,7 +617,7 @@ static void draw_volume(void)
 static void draw_list(void)
 {
     short i, y;
-    char s[64], lab[PL_DISP];
+    char s[PL_DISP + 8], lab[PL_DISP];
     short lx = pad, lw = W - 2 * pad;
     for (i = 0; i < n_lines; i++) {
         int idx = top_line + i;
@@ -591,49 +645,61 @@ static void header_title(char *t)
     } else strcpy(t, APPNAME);
 }
 
-/* ligne de titre, avec defilement si elle depasse la largeur */
-static void draw_title(void)
+/* deuxieme ligne : artiste / album, sinon chemin du fichier, ou etat du CosmosEx a l'arret */
+static void header_artist(char *a)
 {
-    char t[PL_DISP], d[2 * PL_DISP + 8];
-    int n;
-    header_title(t);
-    fill_rect(0, y_title, W, ch, WHITE_C);
-    n = (int)strlen(t);
+    a[0] = 0;
+    if (cur >= 0 && ps != PS_STOP) {
+        if (cur_info.artist[0] || cur_info.album[0]) {
+            strncat(a, cur_info.artist, MARQ_LEN - 1);
+            if (cur_info.artist[0] && cur_info.album[0]) strcat(a, " / ");
+            strncat(a, cur_info.album, MARQ_LEN - 1 - strlen(a));
+        } else if (cur < pl_n) {
+            strncat(a, pl[cur].path, MARQ_LEN - 1);
+        }
+    } else if (ce_id >= 0) {
+        sprintf(a, tr(S_CEID_FMT), ce_id, tr(E.out == ENG_DMA ? S_OUT_DMA : S_OUT_YM));
+    } else if (test_mode) {
+        strcpy(a, tr(S_TESTMODE));
+    }
+}
+
+/* ligne de texte, avec defilement si elle depasse la largeur */
+static void draw_scroll_line(short y, const char *t, const marq_t *m)
+{
+    char d[2 * MARQ_LEN + 8];
+    int n = (int)strlen(t);
+    fill_rect(0, y, W, ch, WHITE_C);
     if (n > cols) {
-        int o = marq_off % (n + 3);
+        int o = m->off % (n + 3);
         strcpy(d, t);
         strcat(d, "   ");
         strcat(d, t);
-        text_at(pad, y_title, d + o, BLACK_C, cols);
+        text_at(pad, y, d + o, BLACK_C, cols);
     } else {
-        text_at(pad, y_title, t, BLACK_C, cols);
+        text_at(pad, y, t, BLACK_C, cols);
     }
+}
+
+static void draw_title(void)
+{
+    char t[MARQ_LEN];
+    header_title(t);
+    draw_scroll_line(y_title, t, &marq_t1);
+}
+
+static void draw_artist(void)
+{
+    char a[MARQ_LEN];
+    header_artist(a);
+    draw_scroll_line(y_artist, a, &marq_t2);
 }
 
 static void draw_header(void)
 {
-    char a[64];
     fill_rect(0, 0, W, y_btn, WHITE_C);
     draw_title();
-    if (cur >= 0 && ps != PS_STOP) {
-        if (cur_info.artist[0] || cur_info.album[0]) {
-            /* artiste / album, tronque proprement a la taille du tampon */
-            a[0] = 0;
-            strncat(a, cur_info.artist, sizeof(a) - 1);
-            if (cur_info.artist[0] && cur_info.album[0] && strlen(a) < sizeof(a) - 4) strcat(a, " / ");
-            strncat(a, cur_info.album, sizeof(a) - 1 - strlen(a));
-            text_at(pad, y_artist, a, BLACK_C, cols);
-        } else if (cur < pl_n) {
-            text_at(pad, y_artist, pl[cur].path, BLACK_C, cols);
-        }
-    } else {
-        if (ce_id >= 0) {
-            sprintf(a, tr(S_CEID_FMT), ce_id, tr(E.out == ENG_DMA ? S_OUT_DMA : S_OUT_YM));
-            text_at(pad, y_artist, a, BLACK_C, cols);
-        } else if (test_mode) {
-            text_at(pad, y_artist, tr(S_TESTMODE), BLACK_C, cols);
-        }
-    }
+    draw_artist();
     draw_status_line();
 }
 
@@ -646,17 +712,12 @@ static void draw_controls(void)
     draw_button(B_STOP, 0, 0);
     draw_button(B_NEXT, 0, 0);
     if (mach.has_dma) draw_button(B_VIS, 0, vis_wh >= 0);
-    else {
-        /* pas de visualiseur sur ST sans son DMA : bouton grise */
-        GRECT *r = &btn[B_VIS];
-        short p[4];
-        draw_button(B_VIS, 0, 0);
-        vsf_interior(vh, FIS_PATTERN); vsf_style(vh, 2); vsf_color(vh, WHITE_C); vsf_perimeter(vh, 0);
-        vswr_mode(vh, MD_TRANS);
-        p[0] = ox + r->g_x + 1; p[1] = oy + r->g_y + 1; p[2] = ox + r->g_x + r->g_w - 2; p[3] = oy + r->g_y + r->g_h - 2;
-        v_bar(vh, p);
-        vswr_mode(vh, MD_REPLACE);
-    }
+    else grey_button(B_VIS);                  /* pas de visualiseur sur ST sans son DMA */
+#ifdef CEMP_ACC
+    grey_button(B_OPT);                       /* l'accessoire n'est jamais lance par double-clic */
+#else
+    draw_button(B_OPT, 0, 0);
+#endif
     draw_button(B_VOLM, "-", 0);
     draw_button(B_VOLP, "+", 0);
     draw_volume();
@@ -1052,7 +1113,7 @@ static void act_play(void)
 {
     if (ps == PS_PLAY && E.paused) { eng_pause(0); redraw_playing(); return; }
     if (ps == PS_PLAY || ps == PS_OPENING) return;
-    if (pl_n == 0) return;
+    if (pl_n == 0) { act_add_file(); if (pl_n == 0) return; }
     start_fresh(sel >= 0 ? sel : (shuffle ? pl_shuffle_at(0) : 0));
 }
 
@@ -1069,14 +1130,27 @@ static void act_stop(void)
     redraw_track();
 }
 
+/* a l'arret : la piste choisie devient la selection, sans lancer la lecture (comme Winamp) */
+static void select_stopped(int idx)
+{
+    if (idx < 0 || idx >= pl_n) return;
+    sel = idx;
+    ensure_visible(idx);
+    redraw_list();
+}
+
 static void act_next(void)
 {
-    int n = next_index(cur, 1);
-    if (n >= 0) start_fresh(n);
+    if (ps == PS_STOP) { select_stopped(next_index(sel >= 0 ? sel : cur, 1)); return; }
+    {
+        int n = next_index(cur, 1);
+        if (n >= 0) start_fresh(n);
+    }
 }
 
 static void act_prev(void)
 {
+    if (ps == PS_STOP) { select_stopped(sel >= 0 ? prev_index(sel) : prev_index(cur)); return; }
     if (ps == PS_PLAY && elapsed_secs() > 3) { start_fresh(cur); return; }
     start_fresh(prev_index(cur));
 }
@@ -1104,14 +1178,25 @@ static void split_fsel(const char *path, const char *file, char *dir, char *full
     }
 }
 
+static const char *fs_mask = "*.*";      /* masque du prochain selecteur (*.* ou *.M3U) */
+
+#ifndef CEMP_ACC
+static int is_m3u(const char *path)
+{
+    const char *dot = strrchr(path, '.');
+    if (!dot || strchr(dot, '\\')) return 0;
+    return (dot[1] | 0x20) == 'm' && dot[2] == '3' && (dot[3] | 0x20) == 'u' && (!dot[4] || (dot[4] | 0x20) == '8');
+}
+#endif
+
 static int fsel(char *path, char *file, const char *title)
 {
     short ex = 0;
-    if (!path[0]) {
+    if (!path[0]) {                           /* aucun dossier memorise : premier lecteur CosmosEx */
         int d, first = -1;
         for (d = 2; d < 16; d++) if ((ce_drivemap >> d) & 1) { first = d; break; }
         if (first < 0) first = Dgetdrv();
-        sprintf(path, "%c:\\*.*", 'A' + first);
+        sprintf(path, "%c:\\%s", 'A' + first, fs_mask);
     }
     wind_update(BEG_UPDATE);
     if (aes_global[0] >= 0x0140) fsel_exinput(path, file, &ex, title);   /* TOS 1.04 et plus */
@@ -1124,6 +1209,7 @@ static char fs_path[PL_PATH + 16];
 
 static void init_fs_path(const char *mask)
 {
+    fs_mask = mask;
     if (last_dir[0]) {
         strcpy(fs_path, last_dir);
         if (fs_path[strlen(fs_path) - 1] != '\\') strcat(fs_path, "\\");
@@ -1141,7 +1227,11 @@ static void act_add_file(void)
     if (!file[0]) return;
     if (!drive_ok(full)) { alert(1, tr(A_FILE_NOTCE)); return; }
     if (strlen(full) >= PL_PATH) return;
-    if (pl_add(full) == 0) { sel = pl_n - 1; ensure_visible(sel); }
+    {
+        int r = pl_add(full);
+        if (r == 0) { sel = pl_n - 1; ensure_visible(sel); }
+        else if (r == 1) { alert(1, tr(A_DUPFILE)); return; }
+    }
     list_changed();
 }
 
@@ -1164,14 +1254,45 @@ static void act_add_dir(void)
 
 static void act_delete(void)
 {
-    if (sel < 0 || sel >= pl_n) return;
-    if (sel == cur && ps != PS_STOP) { set_status(tr(S_STOPFIRST), 3); redraw_status(); return; }
-    if (sel < cur) cur--;
-    if (sel < fill_idx) fill_idx--;
-    if (nxt > sel) nxt--;
-    else if (nxt == sel) nxt = -1;
-    pl_remove(sel);
+    int d = sel;
+    if (d < 0 || d >= pl_n) return;
+    if (ps != PS_STOP && (d == cur || d == nxt || d == fill_idx || (op.state != OP_NONE && op.idx == d))) {
+        /* piste en cours ou deja en preparation : on enchaine sur la suivante */
+        int n = next_index(d, 1);
+        if (n == d) n = -1;
+        stop_all();
+        pl_remove(d);
+        if (n > d) n--;
+        if (cur > d) cur--;
+        else if (cur == d) cur = -1;
+        list_changed();
+        if (n >= 0 && n < pl_n) start_fresh(n);
+        else redraw_track();
+        return;
+    }
+    if (d < cur) cur--;
+    if (d < fill_idx) fill_idx--;
+    if (nxt > d) nxt--;
+    if (op.state != OP_NONE && op.idx > d) op.idx--;
+    pl_remove(d);
     list_changed();
+}
+
+/* Maj + fleche : deplacer la piste selectionnee d'un cran */
+static int swap_idx(int v, int a, int b) { return v == a ? b : (v == b ? a : v); }
+
+static void act_move(int dir)
+{
+    int a = sel, b = sel + dir;
+    if (a < 0 || a >= pl_n || b < 0 || b >= pl_n) return;
+    pl_swap(a, b);
+    cur = swap_idx(cur, a, b);
+    nxt = swap_idx(nxt, a, b);
+    fill_idx = swap_idx(fill_idx, a, b);
+    if (op.state != OP_NONE) op.idx = swap_idx(op.idx, a, b);
+    sel = b;
+    ensure_visible(sel);
+    redraw_list();
 }
 
 static void act_clear(void)
@@ -1205,6 +1326,8 @@ static void act_save(void)
 {
     char file[16], dir[PL_PATH + 16], full[PL_PATH + 32];
     char *dot;
+    long fh;
+    if (pl_n == 0) { alert(1, tr(A_EMPTYSAVE)); return; }
     strcpy(file, tr(S_DEFLIST));
     init_fs_path("*.M3U");
     if (!fsel(fs_path, file, tr(FS_SAVE))) return;
@@ -1213,10 +1336,24 @@ static void act_save(void)
     if (!file[0]) return;
     dot = strrchr(full, '.');
     if (!dot || strchr(dot, '\\')) strcat(full, ".M3U");
+    fh = Fopen(full, 0);
+    if (fh >= 0) {
+        Fclose((short)fh);
+        if (alert(2, tr(A_OVERWRITE)) != 1) return;
+    }
     if (pl_save_m3u(full) < 0) alert(1, tr(A_CANTWRITE));
     else set_status(tr(S_SAVED), 3);
     redraw_status();
 }
+
+#ifndef CEMP_ACC
+/* reglage : que devient la liste habituelle quand on ouvre un fichier par double-clic */
+static void act_options(void)
+{
+    int r = alert(arg_mode + 1, tr(A_ARGMODE));
+    if (r >= 1 && r <= 3) arg_mode = r - 1;
+}
+#endif
 
 static void act_info(void)
 {
@@ -1298,6 +1435,9 @@ static void on_click(short mx, short my, short clicks)
         case B_STOP:  act_stop(); break;
         case B_NEXT:  act_next(); break;
         case B_VIS:   toggle_vis(); break;
+#ifndef CEMP_ACC
+        case B_OPT:   act_options(); break;
+#endif
         case B_VOLM:  act_volume(-1); break;
         case B_VOLP:  act_volume(1); break;
         case B_SHUF:  toggle_shuffle(); break;
@@ -1328,8 +1468,11 @@ static void on_click(short mx, short my, short clicks)
 static int on_key(short key, short kstate)
 {
     short sc = (key >> 8) & 0xff, as = key & 0xff;
-    (void)kstate;
     if (as >= 'a' && as <= 'z') as -= 32;
+    if (kstate & 3) {                         /* Maj : deplacer la piste selectionnee */
+        if (sc == 0x48) { act_move(-1); return 0; }
+        if (sc == 0x50) { act_move(1); return 0; }
+    }
     switch (sc) {
     case 0x48: if (sel > 0) { sel--; ensure_visible(sel); redraw_list(); } return 0;     /* haut */
     case 0x50: if (sel < pl_n - 1) { sel++; ensure_visible(sel); redraw_list(); } return 0; /* bas */
@@ -1674,25 +1817,33 @@ static void vis_next(void)
     vis_redraw_all();
 }
 
-/* defilement du titre : un caractere toutes les 300 ms, pause de 2 s en debut */
+/* defilement des deux lignes d'en-tete : un caractere toutes les 300 ms, pause de 2 s en debut */
+static int marquee_line(marq_t *m, const char *t)
+{
+    long now;
+    if (strcmp(t, m->key)) {                  /* nouveau texte : repartir du debut */
+        strncpy(m->key, t, MARQ_LEN - 1);
+        m->key[MARQ_LEN - 1] = 0;
+        m->off = 0;
+        m->next = now_ms() + 2000;
+        return 0;
+    }
+    if ((int)strlen(t) <= cols) return 0;
+    now = now_ms();
+    if (now < m->next) return 0;
+    m->off = (m->off + 1) % ((int)strlen(t) + 3);
+    m->next = now + (m->off == 0 ? 2000 : 300);
+    return 1;
+}
+
 static void marquee_step(void)
 {
-    char t[PL_DISP];
-    long now;
+    char t[MARQ_LEN];
     if (wh < 0) return;
     header_title(t);
-    if (strcmp(t, marq_key)) {                /* nouveau titre : repartir du debut */
-        strcpy(marq_key, t);
-        marq_off = 0;
-        marq_next = now_ms() + 2000;
-        return;
-    }
-    if ((int)strlen(t) <= cols) return;
-    now = now_ms();
-    if (now < marq_next) return;
-    marq_off = (marq_off + 1) % ((int)strlen(t) + 3);
-    marq_next = now + (marq_off == 0 ? 2000 : 300);
-    redraw_rel(0, y_title, W, ch, draw_title);
+    if (marquee_line(&marq_t1, t)) redraw_rel(0, y_title, W, ch, draw_title);
+    header_artist(t);
+    if (marquee_line(&marq_t2, t)) redraw_rel(0, y_artist, W, ch, draw_artist);
 }
 
 /* lecture des tags en tache de fond : une piste par tour de boucle, lignes visibles d'abord */
@@ -1782,20 +1933,24 @@ static void vis_follow(void)
     wind_get(vis_wh, WF_WORKXYWH, &vwork_x, &vwork_y, &vwork_w, &vwork_h);
 }
 
-/* fenetre principale : seule la hauteur change (nombre de lignes de la liste) ;
- * les boutons du haut ne bougent pas, la rangee du bas suit le bas de la liste */
+/* fenetre principale : hauteur (lignes de la liste) et largeur (texte plus long) ;
+ * les boutons ne bougent pas, la rangee du bas suit le bas de la liste */
 static void main_resize_drag(void)
 {
-    short x, y, w, h, nw, nh, d, fixed = H - n_lines * h_line;
+    short x, y, w, h, nw, nh, d, c, fixed = H - n_lines * h_line, bcols = (W0 - 2 * pad) / cw;
     GRECT a;
     wind_update(BEG_MCTRL);
-    graf_rubberbox(work_x, work_y, work_w, fixed + 3 * h_line, &nw, &nh);
+    graf_rubberbox(work_x, work_y, W0, fixed + 3 * h_line, &nw, &nh);
     wind_update(END_MCTRL);
     d = (short)((nh - fixed) / h_line);   /* lignes qui tiennent dans la hauteur demandee */
     if (d < 3) d = 3;
     if (d > max_lines) d = max_lines;
-    if (d == n_lines) return;
+    c = (short)((nw - 2 * pad) / cw);     /* caracteres qui tiennent dans la largeur demandee */
+    if (c > max_cols) c = max_cols;
+    if (c < bcols) c = bcols;
+    if (d == n_lines && c == cols) return;
     want_lines = (d == max_lines) ? 0 : d;
+    want_cols = (c <= bcols) ? 0 : c;
     layout();
     wind_calc(WC_BORDER, WKIND, work_x, work_y, W, H, &x, &y, &w, &h);
     wind_set(wh, WF_CURRXYWH, x, y, w, h);
@@ -2142,10 +2297,23 @@ int main(int argc, char **argv)
         if (argv[1][1] == ':') strcpy(full, argv[1]);
         else { get_cwd(full); path_join(full, full, argv[1]); }
         if (strlen(full) < PL_PATH) {
-            int idx = -1;
-            pl_add(full);
-            for (i = 0; i < pl_n; i++) if (!strcmp(pl[i].path, full)) { idx = i; break; }
-            if (idx >= 0) { update_slider(); start_fresh(idx); }
+            int first = pl_n, idx = -1;
+            if (arg_mode != ARG_ADD) {            /* liste a part ou nouvelle liste habituelle */
+                pl_clear();
+                cur = sel = -1;
+                top_line = 0;
+                first = 0;
+                keep_autolist = (arg_mode == ARG_NEW);
+            }
+            if (is_m3u(full)) {
+                if (pl_load_m3u(full) < 0) alert(1, tr(A_CANTREAD));
+                if (first < pl_n) idx = first;    /* premier morceau de la liste ouverte */
+            } else {
+                pl_add(full);
+                for (i = 0; i < pl_n; i++) if (!strcmp(pl[i].path, full)) { idx = i; break; }
+            }
+            list_changed();
+            if (idx >= 0) start_fresh(idx);
         }
     }
 

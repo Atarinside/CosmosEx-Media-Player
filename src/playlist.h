@@ -19,6 +19,7 @@ extern int        pl_n;
 int         pl_init(void);
 int         pl_add(const char *path);           /* 0 ok, -1 plein, 1 deja present */
 void        pl_remove(int i);
+void        pl_swap(int a, int b);
 void        pl_clear(void);
 int         pl_add_dir(const char *dir);        /* renvoie le nombre de fichiers ajoutes */
 int         pl_load_m3u(const char *file);
