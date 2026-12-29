@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6
+# CEMPLAY - CosmosEx Media Player 1.6.1
 
 (c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
 
@@ -81,7 +81,12 @@ On a 1 MB machine, the accessory and the program do not fit in memory together
 - **Window title**: name and version number.
 - **Shuffle**, **Rep** (off / all / one track), **quality** (50 or 25 kHz with DMA sound, 15 or 10 kHz on the YM),
   **FR/EN** (language), **?** (info).
-- **Playlist**: click = select, double-click = play. The current track is marked with an arrow.
+  With **Rep: off**, playback stops after the last track, and **next** does nothing on the last track:
+  only **Rep: all** goes back to the start. In **shuffle** mode, every track plays once per round; a track
+  started by hand plays at once and the tracks not played yet follow it, and adding or removing tracks
+  does not bring back the ones already played.
+- **Playlist**: click = select, double-click = play. The current track is marked with an arrow,
+  and the selection follows it from one track to the next.
   The window's scroll bar scrolls the list.
 - **+File** adds one file; a file already in the list is refused with a message.
   **+Dir** adds every audio file of a folder (pick any file in that folder); files already in the list are skipped.
@@ -287,7 +292,9 @@ Under the Hatari 2.4.1 emulator with EmuTOS 1.3:
 - CosmosEx detection with a real ACSI hard disk on the bus;
 - version 1.6: settings button and its 3 modes, MP3 and M3U passed at startup, window width,
   Shift + arrows, previous / next when stopped, deleting the track playing, empty list, overwrite
-  and duplicate messages, rate shown for the track playing, `*.M3U` filter from the first use.
+  and duplicate messages, rate shown for the track playing, `*.M3U` filter from the first use;
+- version 1.6.1: shuffle order kept when the list changes, track started by hand in shuffle mode,
+  next on the last track with Rep: off, selection following the track playing, "stereo" in full.
 
 Hatari does not emulate the CosmosEx, so these tests use a synthetic sound instead of the stream.
 

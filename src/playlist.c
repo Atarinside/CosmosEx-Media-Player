@@ -62,14 +62,20 @@ int pl_add(const char *path)
     pl[pl_n].path[PL_PATH - 1] = 0;
     pl[pl_n].disp[0] = 0;
     pl[pl_n].tagged = 0;
+    order[pl_n] = (short)pl_n;                 /* l'ordre aleatoire garde une entree par piste */
     pl_n++;
     return 0;
 }
 
 void pl_remove(int i)
 {
+    int k, w = 0;
     if (i < 0 || i >= pl_n) return;
     memmove(&pl[i], &pl[i + 1], sizeof(pl_item_t) * (pl_n - i - 1));
+    for (k = 0; k < pl_n; k++) {               /* l'ordre aleatoire perd cette piste, sans etre retire */
+        if (order[k] == i) continue;
+        order[w++] = (short)(order[k] > i ? order[k] - 1 : order[k]);
+    }
     pl_n--;
 }
 
@@ -231,6 +237,33 @@ void pl_shuffle_build(int first)
         for (i = 0; i < pl_n; i++) if (order[i] == first) break;
         if (i < pl_n) { t = order[0]; order[0] = order[i]; order[i] = t; }
     }
+}
+
+/* nouveau tirage des positions from..fin seulement : ce qui a deja ete joue reste avant */
+void pl_shuffle_tail(int from)
+{
+    int i, j;
+    short t;
+    if (from < 0) from = 0;
+    rnd_state ^= (unsigned long)Random() ^ (unsigned long)pl_n;
+    for (i = pl_n - 1; i > from; i--) {
+        j = from + rnd(i - from + 1);
+        t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+}
+
+/* piste choisie a la main : elle passe juste apres la piste "after" (-1 = en tete),
+ * puis les pistes qui suivent sont retirees au sort ; ce qui est avant ne bouge pas */
+void pl_shuffle_place(int idx, int after)
+{
+    int i, q = -1, a = -1;
+    for (i = 0; i < pl_n; i++) if (order[i] == idx) { q = i; break; }
+    if (q < 0) return;
+    for (i = q; i < pl_n - 1; i++) order[i] = order[i + 1];
+    if (after >= 0) for (i = 0; i < pl_n - 1; i++) if (order[i] == after) { a = i; break; }
+    for (i = pl_n - 1; i > a + 1; i--) order[i] = order[i - 1];
+    order[a + 1] = (short)idx;
+    pl_shuffle_tail(a + 2);
 }
 
 int pl_shuffle_pos(int idx)

@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6
+# CEMPLAY - CosmosEx Media Player 1.6.1
 
 (c) 2026 - Atarinside.com, d'après `cemediap` de Thomas Bernard. Licence GNU GPL v2 ou ultérieure.
 
@@ -83,7 +83,12 @@ Sur une machine à 1 Mo, l'accessoire et le programme ne tiennent pas ensemble e
 - **Titre de la fenêtre** : nom et numéro de version.
 - **Aléatoire**, **Rép.** (non / tout / 1 piste), **qualité** (50 ou 25 kHz en DMA, 15 ou 10 kHz sur YM),
   **FR/EN** (langue), **?** (informations).
-- **Liste** : clic = sélection, double-clic = lecture. Le morceau en cours est marqué par une flèche.
+  Avec **Rép. : non**, la lecture s'arrête après la dernière piste, et **suivant** ne fait rien sur la dernière
+  piste : seul **Rép. : tout** revient au début. En mode **aléatoire**, chaque piste passe une fois par tour ;
+  une piste lancée à la main est jouée tout de suite et les pistes pas encore jouées viennent après elle,
+  et ajouter ou retirer des pistes ne fait pas revenir celles déjà jouées.
+- **Liste** : clic = sélection, double-clic = lecture. Le morceau en cours est marqué par une flèche,
+  et la sélection le suit d'une piste à l'autre.
   L'ascenseur de la fenêtre fait défiler la liste.
 - **+Fich** ajoute un fichier ; un fichier déjà dans la liste est refusé avec un message.
   **+Dos.** ajoute tous les fichiers audio d'un dossier (choisir n'importe quel fichier du dossier) ; ceux déjà
@@ -290,7 +295,9 @@ Sous émulateur Hatari 2.4.1 avec EmuTOS 1.3 :
 - recherche du CosmosEx avec un vrai disque ACSI sur le bus ;
 - version 1.6 : bouton réglages et ses 3 modes, MP3 et M3U passés au lancement, largeur de la fenêtre,
   Maj + flèches, précédent / suivant à l'arrêt, suppression de la piste en cours, liste vide, messages
-  d'écrasement et de doublon, fréquence de la piste en cours, filtre `*.M3U` dès le premier usage.
+  d'écrasement et de doublon, fréquence de la piste en cours, filtre `*.M3U` dès le premier usage ;
+- version 1.6.1 : ordre aléatoire conservé quand la liste change, piste lancée à la main en aléatoire,
+  suivant sur la dernière piste avec Rép. : non, sélection qui suit la piste en cours, « stéréo » en entier.
 
 Hatari n'émule pas le CosmosEx : ces tests utilisent un son de synthèse à la place du flux.
 

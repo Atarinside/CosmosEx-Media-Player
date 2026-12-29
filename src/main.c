@@ -25,7 +25,7 @@
 #include "vis.h"
 
 #define APPNAME   "CosmosEx Media Player"
-#define VERSION   "1.6"
+#define VERSION   "1.6.1"
 #define INFNAME   "CEMPLAY.INF"
 #define AUTOLIST  "CEMPLAY.M3U"
 
@@ -103,6 +103,7 @@ static short dock_off;                  /* decalage le long du bord colle */
 static void  vis_follow(void);
 static void  main_resize_drag(void);
 static void  act_add_file(void);
+static void  start_chosen(int idx);
 static int   dock_pos(short w, short h, short *x, short *y);
 static char  vis_title[40];
 static short ncolors = 2;
@@ -576,7 +577,7 @@ static void draw_status_line(void)
     fmt_time(t, elapsed_secs());
     if (pl_n)
         sprintf(s, "%-8s %s  %d/%d  %s%s", st, t, cur >= 0 ? cur + 1 : 0, pl_n, playing_rate_label(),
-                (ps == PS_PLAY && E.out == ENG_DMA) ? (E.stereo ? " st" : " mono") : "");
+                (ps == PS_PLAY && E.out == ENG_DMA) ? (E.stereo ? tr(S_STEREO) : " mono") : "");
     else
         sprintf(s, "%-8s  %s", st, tr(S_EMPTYLIST));
     if (test_mode) strcat(s, " TEST");
@@ -840,7 +841,11 @@ static void ensure_visible(int idx)
 static void list_changed(void)
 {
     if (sel >= pl_n) sel = pl_n - 1;
-    if (shuffle) pl_shuffle_build(cur);
+    if (shuffle) {
+        /* seules les pistes pas encore jouees sont retirees au sort, avec les nouvelles */
+        int p = (cur >= 0 && cur < pl_n) ? pl_shuffle_pos(cur) : -1;
+        pl_shuffle_tail(p + 1);
+    }
     update_slider();
     redraw_header();
     redraw_list();
@@ -859,11 +864,11 @@ static int next_index(int from, int manual)
         pos = pl_shuffle_pos(from);
         if (pos < 0) return pl_shuffle_at(0);
         if (pos + 1 < pl_n) return pl_shuffle_at(pos + 1);
-        if (repeat_mode == 1 || manual) { pl_shuffle_build(-1); return pl_shuffle_at(0); }
+        if (repeat_mode == 1) { pl_shuffle_build(-1); return pl_shuffle_at(0); }
         return -1;
     }
     if (from + 1 < pl_n) return from + 1;
-    if (repeat_mode == 1 || manual) return 0;
+    if (repeat_mode == 1) return 0;               /* retour au debut seulement avec Rep. : tout */
     return -1;
 }
 
@@ -1088,10 +1093,11 @@ static void tick(void)
 
     /* 4. la piste suivante devient audible */
     if (nxt >= 0 && eng_play_bytes() >= nxt_start) {
+        int old = cur;
         cur = nxt; cur_start = nxt_start; cur_info = nxt_info;
         nxt = -1;
         dbg_state("BASCULE");
-        if (sel < 0 || sel == cur - 1) sel = cur;
+        if (sel < 0 || sel == old) sel = cur;     /* la selection suit la piste en cours */
         ensure_visible(cur);
         changed = 1;
     }
@@ -1114,7 +1120,8 @@ static void act_play(void)
     if (ps == PS_PLAY && E.paused) { eng_pause(0); redraw_playing(); return; }
     if (ps == PS_PLAY || ps == PS_OPENING) return;
     if (pl_n == 0) { act_add_file(); if (pl_n == 0) return; }
-    start_fresh(sel >= 0 ? sel : (shuffle ? pl_shuffle_at(0) : 0));
+    if (sel >= 0) start_chosen(sel);
+    else start_fresh(shuffle ? pl_shuffle_at(0) : 0);
 }
 
 static void act_pause(void)
@@ -1128,6 +1135,17 @@ static void act_stop(void)
 {
     stop_all();
     redraw_track();
+}
+
+/* piste lancee a la main : en aleatoire, elle devient la suivante du tirage,
+ * et toutes les pistes pas encore jouees viennent apres elle */
+static void start_chosen(int idx)
+{
+    if (shuffle && idx >= 0 && idx < pl_n && idx != cur)
+        pl_shuffle_place(idx, (ps != PS_STOP && cur >= 0) ? cur : -1);
+    else if (shuffle && idx >= 0 && idx < pl_n && ps == PS_STOP)
+        pl_shuffle_place(idx, -1);
+    start_fresh(idx);
 }
 
 /* a l'arret : la piste choisie devient la selection, sans lancer la lecture (comme Winamp) */
@@ -1263,8 +1281,7 @@ static void act_delete(void)
         stop_all();
         pl_remove(d);
         if (n > d) n--;
-        if (cur > d) cur--;
-        else if (cur == d) cur = -1;
+        cur = n;                              /* l'ordre aleatoire repart de la piste suivante */
         list_changed();
         if (n >= 0 && n < pl_n) start_fresh(n);
         else redraw_track();
@@ -1459,7 +1476,7 @@ static void on_click(short mx, short my, short clicks)
         int idx = top_line + (ry - y_list) / h_line;
         if (idx < pl_n) {
             sel = idx;
-            if (clicks >= 2) start_fresh(idx);
+            if (clicks >= 2) start_chosen(idx);
             else redraw_list();
         }
     }
@@ -1478,7 +1495,7 @@ static int on_key(short key, short kstate)
     case 0x50: if (sel < pl_n - 1) { sel++; ensure_visible(sel); redraw_list(); } return 0; /* bas */
     case 0x4b: act_prev(); return 0;          /* gauche */
     case 0x4d: act_next(); return 0;          /* droite */
-    case 0x1c: case 0x72: if (sel >= 0) start_fresh(sel); return 0;   /* Return / Enter */
+    case 0x1c: case 0x72: if (sel >= 0) start_chosen(sel); return 0;  /* Return / Enter */
     case 0x53: act_delete(); return 0;        /* Delete */
     case 0x62: act_info(); return 0;          /* Help */
     }
@@ -2313,7 +2330,7 @@ int main(int argc, char **argv)
                 for (i = 0; i < pl_n; i++) if (!strcmp(pl[i].path, full)) { idx = i; break; }
             }
             list_changed();
-            if (idx >= 0) start_fresh(idx);
+            if (idx >= 0) start_chosen(idx);
         }
     }
 
