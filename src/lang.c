@@ -71,6 +71,7 @@ static const char *fr[S_COUNT] = {
     /* A_DUPFILE      */ "[1][Ce fichier est d\x82j\x85|dans la liste.][ OK ]",
     /* A_ARGMODE      */ "[2][Fichier ouvert au lancement :|Ajouter = en fin de liste|Nouvelle = liste \x85 part|Remplacer = devient la liste|habituelle (CEMPLAY.M3U)][Ajouter|Nouvelle|Remplacer]",
     /* S_STEREO       */ " st\x82r\x82o",
+    /* A_SAVEQUIT     */ "[2][La liste a \x82t\x82 modifi\x82" "e.|L'enregistrer avant|de quitter ?][Sauver|Quitter|Annuler]",
 };
 
 static const char *en[S_COUNT] = {
@@ -137,6 +138,7 @@ static const char *en[S_COUNT] = {
     /* A_DUPFILE      */ "[1][This file is already|in the playlist.][ OK ]",
     /* A_ARGMODE      */ "[2][File opened at startup:|Append = at the end of list|New = separate list|Replace = becomes the usual|list (CEMPLAY.M3U)][Append|New|Replace]",
     /* S_STEREO       */ " stereo",
+    /* A_SAVEQUIT     */ "[2][The playlist has changed.|Save it before quitting?][Save|Quit|Cancel]",
 };
 
 const char *tr(int id)

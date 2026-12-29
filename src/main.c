@@ -25,7 +25,7 @@
 #include "vis.h"
 
 #define APPNAME   "CosmosEx Media Player"
-#define VERSION   "1.6.1"
+#define VERSION   "1.6.2"
 #define INFNAME   "CEMPLAY.INF"
 #define AUTOLIST  "CEMPLAY.M3U"
 
@@ -83,6 +83,8 @@ static int   vis_want;                  /* ouverte (memorise dans l'INF) */
 enum { ARG_ADD, ARG_NEW, ARG_REPLACE };
 static int   arg_mode = ARG_NEW;
 static int   keep_autolist;             /* ne pas reecrire CEMPLAY.M3U en quittant */
+static char  list_file[PL_PATH];        /* fichier M3U ouvert ou enregistre ("" = liste habituelle) */
+static int   list_dirty;                /* liste modifiee depuis ce fichier */
 static int   vis_mode;
 static short vis_x = -1, vis_y = -1;
 static short vwork_x, vwork_y, vwork_w, vwork_h;
@@ -840,6 +842,7 @@ static void ensure_visible(int idx)
 
 static void list_changed(void)
 {
+    list_dirty = 1;
     if (sel >= pl_n) sel = pl_n - 1;
     if (shuffle) {
         /* seules les pistes pas encore jouees sont retirees au sort, avec les nouvelles */
@@ -1308,6 +1311,7 @@ static void act_move(int dir)
     fill_idx = swap_idx(fill_idx, a, b);
     if (op.state != OP_NONE) op.idx = swap_idx(op.idx, a, b);
     sel = b;
+    list_dirty = 1;
     ensure_visible(sel);
     redraw_list();
 }
@@ -1320,6 +1324,7 @@ static void act_clear(void)
     pl_clear();
     cur = sel = -1;
     top_line = 0;
+    list_file[0] = 0;                         /* liste videe : ce n'est plus le fichier ouvert */
     list_changed();
 }
 
@@ -1332,36 +1337,61 @@ static void act_load(void)
     split_fsel(fs_path, file, dir, full);
     strncpy(last_dir, dir, PL_PATH - 1); last_dir[PL_PATH - 1] = 0;
     if (!file[0]) return;
-    n = pl_load_m3u(full);
-    if (n < 0) { alert(1, tr(A_CANTREAD)); return; }
-    sprintf(s, tr(S_TRACKS_FMT), n);
-    set_status(s, 3);
-    list_changed();
+    {
+        int was_empty = (pl_n == 0);
+        n = pl_load_m3u(full);
+        if (n < 0) { alert(1, tr(A_CANTREAD)); return; }
+        sprintf(s, tr(S_TRACKS_FMT), n);
+        set_status(s, 3);
+        list_changed();
+        if (was_empty) { strncpy(list_file, full, PL_PATH - 1); list_file[PL_PATH - 1] = 0; list_dirty = 0; }
+    }
 }
 
-static void act_save(void)
+static int act_save(void)
 {
     char file[16], dir[PL_PATH + 16], full[PL_PATH + 32];
     char *dot;
     long fh;
-    if (pl_n == 0) { alert(1, tr(A_EMPTYSAVE)); return; }
+    if (pl_n == 0) { alert(1, tr(A_EMPTYSAVE)); return 0; }
     strcpy(file, tr(S_DEFLIST));
     init_fs_path("*.M3U");
-    if (!fsel(fs_path, file, tr(FS_SAVE))) return;
+    if (!fsel(fs_path, file, tr(FS_SAVE))) return 0;
     split_fsel(fs_path, file, dir, full);
     strncpy(last_dir, dir, PL_PATH - 1); last_dir[PL_PATH - 1] = 0;
-    if (!file[0]) return;
+    if (!file[0]) return 0;
     dot = strrchr(full, '.');
     if (!dot || strchr(dot, '\\')) strcat(full, ".M3U");
     fh = Fopen(full, 0);
     if (fh >= 0) {
         Fclose((short)fh);
-        if (alert(2, tr(A_OVERWRITE)) != 1) return;
+        if (alert(2, tr(A_OVERWRITE)) != 1) return 0;
     }
-    if (pl_save_m3u(full) < 0) alert(1, tr(A_CANTWRITE));
-    else set_status(tr(S_SAVED), 3);
+    if (pl_save_m3u(full) < 0) { alert(1, tr(A_CANTWRITE)); redraw_status(); return 0; }
+    set_status(tr(S_SAVED), 3);
     redraw_status();
+    if (strlen(full) < PL_PATH) { strcpy(list_file, full); list_dirty = 0; }
+    return 1;
 }
+
+#ifndef CEMP_ACC
+/* avant de quitter : une liste modifiee qui ne serait pas gardee entierement est proposee a l'enregistrement
+ * (liste ouverte depuis un fichier M3U, ou liste a part ouverte par double-clic) ; renvoie 1 pour quitter */
+static int confirm_quit(void)
+{
+    int r;
+    if (!list_dirty || pl_n == 0 || (!list_file[0] && !keep_autolist)) return 1;
+    r = alert(1, tr(A_SAVEQUIT));
+    if (r == 2) return 1;                     /* Quitter sans enregistrer */
+    if (r != 1) return 0;                     /* Annuler */
+    if (list_file[0]) {
+        if (pl_save_m3u(list_file) < 0) { alert(1, tr(A_CANTWRITE)); return 0; }
+        list_dirty = 0;
+        return 1;
+    }
+    return act_save();                        /* pas encore de nom : selecteur */
+}
+#endif
 
 #ifndef CEMP_ACC
 /* reglage : que devient la liste habituelle quand on ouvre un fichier par double-clic */
@@ -1467,7 +1497,7 @@ static void on_click(short mx, short my, short clicks)
         case B_DEL:   act_delete(); break;
         case B_CLR:   act_clear(); break;
         case B_LOAD:  act_load(); break;
-        case B_SAVE:  act_save(); break;
+        case B_SAVE:  (void)act_save(); break;
         }
         return;
     }
@@ -1993,7 +2023,11 @@ static void on_message(short *m, int *quit)
         if (m[3] == wh || m[3] == vis_wh) wind_set(m[3], WF_TOP, 0, 0, 0, 0);
         break;
     case WM_CLOSED:
+#ifndef CEMP_ACC
+        if (m[3] == wh && confirm_quit()) *quit = 1;
+#else
         if (m[3] == wh) *quit = 1;
+#endif
         else if (m[3] == vis_wh) { vis_close(); vis_want = 0; redraw_controls(); }
         break;
     case WM_MOVED:
@@ -2167,7 +2201,7 @@ static int event_step(long timer)
             close_main_window();
             save_settings();
 #else
-            quit = 1;
+            if (confirm_quit()) quit = 1;
 #endif
         }
     }
@@ -2325,11 +2359,13 @@ int main(int argc, char **argv)
             if (is_m3u(full)) {
                 if (pl_load_m3u(full) < 0) alert(1, tr(A_CANTREAD));
                 if (first < pl_n) idx = first;    /* premier morceau de la liste ouverte */
+                if (arg_mode != ARG_ADD) strcpy(list_file, full);
             } else {
                 pl_add(full);
                 for (i = 0; i < pl_n; i++) if (!strcmp(pl[i].path, full)) { idx = i; break; }
             }
             list_changed();
+            list_dirty = 0;                       /* la liste telle qu'ouverte n'est pas encore modifiee */
             if (idx >= 0) start_chosen(idx);
         }
     }

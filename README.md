@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6.1
+# CEMPLAY - CosmosEx Media Player 1.6.2
 
 (c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
 
@@ -250,6 +250,12 @@ Next to the program, or at the root of the boot drive for the accessory:
   visualizer (open or not, mode, size, snapped or not), window positions, window height and width,
   double-click setting.
 - `CEMPLAY.M3U`: the playlist with titles, reloaded at startup (not created when the list is empty).
+
+**Quitting**: the playlist is saved automatically in `CEMPLAY.M3U`, so the program asks nothing.
+It only asks "Save it before quitting?" (Save / Quit / Cancel) when a modified playlist would not be kept
+in full: a list opened from an M3U file (Save rewrites that file), or a separate list opened by
+double-click in **New** mode (Save opens the file selector). The accessory never asks: closing its window
+does not quit it.
 - `CEMPLAY.LOG`: diagnostic log, only if an (empty) `CEMPLAY.DBG` file sits in the same place.
 
 ## What changes compared to cemediap
@@ -294,7 +300,8 @@ Under the Hatari 2.4.1 emulator with EmuTOS 1.3:
   Shift + arrows, previous / next when stopped, deleting the track playing, empty list, overwrite
   and duplicate messages, rate shown for the track playing, `*.M3U` filter from the first use;
 - version 1.6.1: shuffle order kept when the list changes, track started by hand in shuffle mode,
-  next on the last track with Rep: off, selection following the track playing, "stereo" in full.
+  next on the last track with Rep: off, selection following the track playing, "stereo" in full;
+- version 1.6.2: question when quitting with a modified playlist (Save, Quit, Cancel).
 
 Hatari does not emulate the CosmosEx, so these tests use a synthetic sound instead of the stream.
 

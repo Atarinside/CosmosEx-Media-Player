@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6.1
+# CEMPLAY - CosmosEx Media Player 1.6.2
 
 (c) 2026 - Atarinside.com, d'après `cemediap` de Thomas Bernard. Licence GNU GPL v2 ou ultérieure.
 
@@ -252,6 +252,12 @@ Les touches sont lues comme des caractères : elles suivent la disposition du cl
   visualiseur (ouvert ou non, mode, taille, collé ou non), position des fenêtres, hauteur et largeur de la fenêtre,
   réglage du double-clic.
 - `CEMPLAY.M3U` : la liste de lecture avec les titres, rechargée au démarrage (pas créée si la liste est vide).
+
+**En quittant** : la liste est enregistrée automatiquement dans `CEMPLAY.M3U`, donc le programme ne demande rien.
+Il demande « L'enregistrer avant de quitter ? » (Sauver / Quitter / Annuler) seulement quand une liste modifiée
+ne serait pas gardée entièrement : une liste ouverte depuis un fichier M3U (Sauver réécrit ce fichier), ou une
+liste à part ouverte par double-clic en mode **Nouvelle** (Sauver ouvre le sélecteur). L'accessoire ne demande
+jamais rien : fermer sa fenêtre ne le quitte pas.
 - `CEMPLAY.LOG` : journal de diagnostic, seulement si un fichier `CEMPLAY.DBG` (vide) est présent au même endroit.
 
 ## Ce qui change par rapport à cemediap
@@ -297,7 +303,8 @@ Sous émulateur Hatari 2.4.1 avec EmuTOS 1.3 :
   Maj + flèches, précédent / suivant à l'arrêt, suppression de la piste en cours, liste vide, messages
   d'écrasement et de doublon, fréquence de la piste en cours, filtre `*.M3U` dès le premier usage ;
 - version 1.6.1 : ordre aléatoire conservé quand la liste change, piste lancée à la main en aléatoire,
-  suivant sur la dernière piste avec Rép. : non, sélection qui suit la piste en cours, « stéréo » en entier.
+  suivant sur la dernière piste avec Rép. : non, sélection qui suit la piste en cours, « stéréo » en entier ;
+- version 1.6.2 : question en quittant avec une liste modifiée (Sauver, Quitter, Annuler).
 
 Hatari n'émule pas le CosmosEx : ces tests utilisent un son de synthèse à la place du flux.
 
