@@ -25,7 +25,7 @@
 #include "vis.h"
 
 #define APPNAME   "CosmosEx Media Player"
-#define VERSION   "1.6.2"
+#define VERSION   "1.7"
 #define INFNAME   "CEMPLAY.INF"
 #define AUTOLIST  "CEMPLAY.M3U"
 
@@ -83,6 +83,8 @@ static int   vis_want;                  /* ouverte (memorise dans l'INF) */
 enum { ARG_ADD, ARG_NEW, ARG_REPLACE };
 static int   arg_mode = ARG_NEW;
 static int   keep_autolist;             /* ne pas reecrire CEMPLAY.M3U en quittant */
+static int   auto_play = 1;             /* lancer la lecture au demarrage si une liste est chargee */
+static int   mouse_off;                 /* souris coupee (touche K) : le son YM ne baisse plus */
 static char  list_file[PL_PATH];        /* fichier M3U ouvert ou enregistre ("" = liste habituelle) */
 static int   list_dirty;                /* liste modifiee depuis ce fichier */
 static int   vis_mode;
@@ -215,7 +217,8 @@ static void set_status(const char *s, int seconds)
     status_until = now_ms() + seconds * 1000L;
 }
 
-static int alert(int def, const char *s) { return form_alert(def, s); }
+static void mouse_set(int off);
+static int alert(int def, const char *s) { mouse_set(0); return form_alert(def, s); }
 
 /* ------------------------------------------------------------------ */
 /* reglages                                                            */
@@ -255,6 +258,7 @@ static void load_settings(void)
         else if (!strncmp(p, "WINPOS=", 7)) { char *c = strchr(p, ','); win_x = (short)atoi(p + 7); win_y = c ? (short)atoi(c + 1) : -1; }
         else if (!strncmp(p, "WINLINES=", 9)) want_lines = (short)atoi(p + 9);
         else if (!strncmp(p, "WINCOLS=", 8)) want_cols = (short)atoi(p + 8);
+        else if (!strncmp(p, "AUTOPLAY=", 9)) auto_play = atoi(p + 9) ? 1 : 0;
         else if (!strncmp(p, "ARGMODE=", 8)) { arg_mode = atoi(p + 8); if (arg_mode < 0 || arg_mode > 2) arg_mode = ARG_NEW; }
         else if (!strncmp(p, "VISDOCK=", 8)) { char *c = strchr(p, ','); vis_dock = atoi(p + 8); dock_off = c ? (short)atoi(c + 1) : 0; if (vis_dock < 0 || vis_dock > 4) vis_dock = 0; }
         else if (!strncmp(p, "VISSIZE=", 8)) { char *c = strchr(p, ','); vis_sw = (short)atoi(p + 8); vis_sh = c ? (short)atoi(c + 1) : 0; }
@@ -271,9 +275,9 @@ static void save_settings(void)
     if (wh >= 0) wind_get(wh, WF_CURRXYWH, &win_x, &win_y, &w, &h);
     if (vis_wh >= 0) wind_get(vis_wh, WF_CURRXYWH, &vis_x, &vis_y, &w, &h);
     path_join(f, app_dir, INFNAME);
-    sprintf(buf, "VOLUME=%d\r\nQUAL=%d\r\nSHUF=%d\r\nREP=%d\r\nDIR=%s\r\nCEID=%d\r\nLANG=%s\r\nVIS=%d\r\nVISMODE=%d\r\nWINPOS=%d,%d\r\nVISPOS=%d,%d\r\nVISSIZE=%d,%d\r\nWINLINES=%d\r\nWINCOLS=%d\r\nVISDOCK=%d,%d\r\nARGMODE=%d\r\n",
+    sprintf(buf, "VOLUME=%d\r\nQUAL=%d\r\nSHUF=%d\r\nREP=%d\r\nDIR=%s\r\nCEID=%d\r\nLANG=%s\r\nVIS=%d\r\nVISMODE=%d\r\nWINPOS=%d,%d\r\nVISPOS=%d,%d\r\nVISSIZE=%d,%d\r\nWINLINES=%d\r\nWINCOLS=%d\r\nVISDOCK=%d,%d\r\nARGMODE=%d\r\nAUTOPLAY=%d\r\n",
             volume, quality, shuffle, repeat_mode, last_dir, ce_id, lang ? "EN" : "FR", vis_want, vis_mode,
-            win_x, win_y, vis_x, vis_y, vis_sw, vis_sh, want_lines, want_cols, vis_dock, dock_off, arg_mode);
+            win_x, win_y, vis_x, vis_y, vis_sw, vis_sh, want_lines, want_cols, vis_dock, dock_off, arg_mode, auto_play);
     fh = Fcreate(f, 0);
     if (fh < 0) return;                       /* lecteur en lecture seule : tant pis */
     Fwrite((short)fh, strlen(buf), buf);
@@ -526,11 +530,11 @@ static void draw_button(int id, const char *label, int inverted)
 }
 
 /* bouton sans effet : trame blanche par-dessus */
-static void grey_button(int id)
+static void grey_button(int id, const char *label)
 {
     GRECT *r = &btn[id];
     short p[4];
-    draw_button(id, 0, 0);
+    draw_button(id, label, 0);
     vsf_interior(vh, FIS_PATTERN); vsf_style(vh, 2); vsf_color(vh, WHITE_C); vsf_perimeter(vh, 0);
     vswr_mode(vh, MD_TRANS);
     p[0] = ox + r->g_x + 1; p[1] = oy + r->g_y + 1; p[2] = ox + r->g_x + r->g_w - 2; p[3] = oy + r->g_y + r->g_h - 2;
@@ -579,7 +583,7 @@ static void draw_status_line(void)
     fmt_time(t, elapsed_secs());
     if (pl_n)
         sprintf(s, "%-8s %s  %d/%d  %s%s", st, t, cur >= 0 ? cur + 1 : 0, pl_n, playing_rate_label(),
-                (ps == PS_PLAY && E.out == ENG_DMA) ? (E.stereo ? tr(S_STEREO) : " mono") : "");
+                (ps == PS_PLAY) ? ((E.out == ENG_DMA && E.stereo) ? tr(S_STEREO) : " mono") : "");
     else
         sprintf(s, "%-8s  %s", st, tr(S_EMPTYLIST));
     if (test_mode) strcat(s, " TEST");
@@ -632,7 +636,7 @@ static void draw_list(void)
         track_label(idx, lab, sizeof(lab));
         sprintf(s, "%c%3d %s", (idx == cur && ps != PS_STOP) ? '\x03' : ' ', idx + 1, lab);
         fill_rect(lx, y, lw, h_line, idx == sel ? BLACK_C : WHITE_C);
-        text_at(lx + 2, y + 1, s, idx == sel ? WHITE_C : BLACK_C, cols);
+        text_at(lx + 2, y + 1, s, idx == sel ? WHITE_C : BLACK_C, (lw - 2) / cw);  /* reste dans la ligne */
     }
     if (pl_n == 0) {
         text_at(lx + 2 * cw, y_list + h_line, tr(S_HINT1), BLACK_C, cols - 2);
@@ -715,14 +719,10 @@ static void draw_controls(void)
     draw_button(B_STOP, 0, 0);
     draw_button(B_NEXT, 0, 0);
     if (mach.has_dma) draw_button(B_VIS, 0, vis_wh >= 0);
-    else grey_button(B_VIS);                  /* pas de visualiseur sur ST sans son DMA */
-#ifdef CEMP_ACC
-    grey_button(B_OPT);                       /* l'accessoire n'est jamais lance par double-clic */
-#else
+    else grey_button(B_VIS, 0);                  /* pas de visualiseur sur ST sans son DMA */
     draw_button(B_OPT, 0, 0);
-#endif
-    draw_button(B_VOLM, "-", 0);
-    draw_button(B_VOLP, "+", 0);
+    if (mach.has_mwire) { draw_button(B_VOLM, "-", 0); draw_button(B_VOLP, "+", 0); }
+    else { grey_button(B_VOLM, "-"); grey_button(B_VOLP, "+"); }   /* pas de reglage de volume sur ST */
     draw_volume();
     draw_button(B_SHUF, tr(S_SHUF), shuffle);
     draw_button(B_REP, rep[repeat_mode], repeat_mode != 0);
@@ -1213,6 +1213,7 @@ static int is_m3u(const char *path)
 static int fsel(char *path, char *file, const char *title)
 {
     short ex = 0;
+    mouse_set(0);
     if (!path[0]) {                           /* aucun dossier memorise : premier lecteur CosmosEx */
         int d, first = -1;
         for (d = 2; d < 16; d++) if ((ce_drivemap >> d) & 1) { first = d; break; }
@@ -1380,7 +1381,8 @@ static int act_save(void)
 static int confirm_quit(void)
 {
     int r;
-    if (!list_dirty || pl_n == 0 || (!list_file[0] && !keep_autolist)) return 1;
+    if (!list_dirty || pl_n == 0 || (!list_file[0] && !keep_autolist))
+        return ps == PS_STOP || alert(1, tr(A_QUITPLAY)) == 1;   /* musique en cours : confirmer */
     r = alert(1, tr(A_SAVEQUIT));
     if (r == 2) return 1;                     /* Quitter sans enregistrer */
     if (r != 1) return 0;                     /* Annuler */
@@ -1393,14 +1395,48 @@ static int confirm_quit(void)
 }
 #endif
 
-#ifndef CEMP_ACC
-/* reglage : que devient la liste habituelle quand on ouvre un fichier par double-clic */
+/* reglages : lecture au demarrage, et (programme) liste habituelle quand on ouvre un fichier par double-clic */
+static void opt_autoplay(void)
+{
+    int r = alert(auto_play ? 1 : 2, tr(A_AUTOPLAY));
+    if (r == 1 || r == 2) auto_play = (r == 1);
+}
+
 static void act_options(void)
 {
-    int r = alert(arg_mode + 1, tr(A_ARGMODE));
-    if (r >= 1 && r <= 3) arg_mode = r - 1;
-}
+#ifdef CEMP_ACC
+    opt_autoplay();                           /* l'accessoire n'est jamais lance par double-clic */
+#else
+    int r = alert(1, tr(A_SETTINGS));
+    if (r == 1) {
+        r = alert(arg_mode + 1, tr(A_ARGMODE));
+        if (r >= 1 && r <= 3) arg_mode = r - 1;
+    } else if (r == 2) opt_autoplay();
 #endif
+}
+
+/* souris coupee / retablie (commandes IKBD) : sans paquets souris, la lecture YM n'est plus retardee */
+static void mouse_set(int off)
+{
+    if (off == mouse_off) return;
+    if (off) {
+        static char c_off[1] = { 0x12 };                  /* desactiver la souris */
+        Ikbdws(0, c_off);
+    } else {
+        static char c_on[3] = { 0x08, 0x0b, 0x01 };       /* mode relatif, seuils 1,1 (reglage du TOS) */
+        static char c_thr[1] = { 0x01 };
+        Ikbdws(2, c_on);
+        Ikbdws(0, c_thr);
+    }
+    mouse_off = off;
+}
+
+static void act_mouse(void)
+{
+    mouse_set(!mouse_off);
+    set_status(tr(mouse_off ? S_MOUSE_OFF : S_MOUSE_ON), 5);
+    redraw_status();
+}
 
 static void act_info(void)
 {
@@ -1482,9 +1518,7 @@ static void on_click(short mx, short my, short clicks)
         case B_STOP:  act_stop(); break;
         case B_NEXT:  act_next(); break;
         case B_VIS:   toggle_vis(); break;
-#ifndef CEMP_ACC
         case B_OPT:   act_options(); break;
-#endif
         case B_VOLM:  act_volume(-1); break;
         case B_VOLP:  act_volume(1); break;
         case B_SHUF:  toggle_shuffle(); break;
@@ -1545,6 +1579,7 @@ static int on_key(short key, short kstate)
     case 'O': act_load(); return 0;
     case 'E': act_save(); return 0;
     case 'L': toggle_lang(); return 0;
+    case 'K': act_mouse(); return 0;          /* souris coupee / retablie */
     case 'Q': case 0x11: return 1;            /* Q ou Ctrl-Q */
     }
     return 0;
@@ -1919,6 +1954,7 @@ static void tags_step(void)
 static void __attribute__((unused)) close_main_window(void)
 {
     short w, h;
+    mouse_set(0);                             /* jamais de fenetre fermee avec la souris coupee */
     if (wh < 0) return;
     wind_get(wh, WF_CURRXYWH, &win_x, &win_y, &w, &h);
     wind_close(wh);
@@ -2162,18 +2198,20 @@ static int event_step(long timer)
             else {
                 if (open_window() == 0 && vis_want) vis_open();
                 /* premiere ouverture : lancer le premier morceau de la liste */
-                if (!acc_autoplayed && wh >= 0) { acc_autoplayed = 1; if (pl_n > 0 && ps == PS_STOP) act_play(); }
+                if (!acc_autoplayed && wh >= 0) { acc_autoplayed = 1; if (auto_play && pl_n > 0 && ps == PS_STOP) act_play(); }
             }
             return 0;
         }
         if (m[0] == AC_CLOSE) {
             /* l'AES a deja ferme nos fenetres (lancement d'un programme) */
+            mouse_set(0);
             wh = -1;
             vis_wh = -1;
             save_settings();
             return 0;
         }
         if (m[0] == WM_CLOSED && m[3] == wh) {
+            mouse_set(0);
             vis_close();
             close_main_window();
             save_settings();
@@ -2371,7 +2409,7 @@ int main(int argc, char **argv)
     }
 
     if (auto_quit_ms) { auto_quit_ms += now_ms(); act_play(); }
-    else if (ps == PS_STOP && pl_n > 0) act_play();     /* liste chargee : lancer le premier morceau */
+    else if (auto_play && ps == PS_STOP && pl_n > 0) act_play();   /* liste chargee : lancer le premier morceau */
 
     while (!quit) {
         if (auto_quit_ms && now_ms() > auto_quit_ms) { dbg_state("AUTO-FIN"); quit = 1; }
@@ -2391,6 +2429,7 @@ out_mem:
     eng_free();
 #endif
 out_vdi:
+    mouse_set(0);
     v_clsvwk(vh);
     appl_exit();
     return 0;

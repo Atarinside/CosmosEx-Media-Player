@@ -72,6 +72,11 @@ static const char *fr[S_COUNT] = {
     /* A_ARGMODE      */ "[2][Fichier ouvert au lancement :|Ajouter = en fin de liste|Nouvelle = liste \x85 part|Remplacer = devient la liste|habituelle (CEMPLAY.M3U)][Ajouter|Nouvelle|Remplacer]",
     /* S_STEREO       */ " st\x82r\x82o",
     /* A_SAVEQUIT     */ "[2][La liste a \x82t\x82 modifi\x82" "e.|L'enregistrer avant|de quitter ?][Sauver|Quitter|Annuler]",
+    /* A_SETTINGS     */ "[2][R\x82glages :|Fichiers = fichier ouvert|par double-clic|D\x82marrage = lecture au|lancement][Fichiers|D\x82marrage|Fermer]",
+    /* A_AUTOPLAY     */ "[2][Au lancement, si une liste|est charg\x82" "e :|Lire = lecture automatique|Attendre = appuyer sur lecture][Lire|Attendre]",
+    /* A_QUITPLAY     */ "[2][La musique est en cours.|Quitter quand m\x88me ?][Quitter|Annuler]",
+    /* S_MOUSE_OFF    */ "Souris coup\x82" "e (K pour la r\x82tablir)",
+    /* S_MOUSE_ON     */ "Souris r\x82tablie",
 };
 
 static const char *en[S_COUNT] = {
@@ -139,6 +144,11 @@ static const char *en[S_COUNT] = {
     /* A_ARGMODE      */ "[2][File opened at startup:|Append = at the end of list|New = separate list|Replace = becomes the usual|list (CEMPLAY.M3U)][Append|New|Replace]",
     /* S_STEREO       */ " stereo",
     /* A_SAVEQUIT     */ "[2][The playlist has changed.|Save it before quitting?][Save|Quit|Cancel]",
+    /* A_SETTINGS     */ "[2][Settings:|Files = file opened by|double-click|Startup = playback at|launch][Files|Startup|Close]",
+    /* A_AUTOPLAY     */ "[2][At startup, when a playlist|is loaded:|Play = start at once|Wait = press play yourself][Play|Wait]",
+    /* A_QUITPLAY     */ "[2][Music is playing.|Quit anyway?][Quit|Cancel]",
+    /* S_MOUSE_OFF    */ "Mouse off (K to turn it back on)",
+    /* S_MOUSE_ON     */ "Mouse back on",
 };
 
 const char *tr(int id)

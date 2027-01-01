@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6.2
+# CEMPLAY - CosmosEx Media Player 1.7
 
 (c) 2026 - Atarinside.com, after `cemediap` by Thomas Bernard. Licensed under the GNU GPL v2 or later.
 
@@ -31,7 +31,8 @@ Requirement: ffmpeg must be present on the CosmosEx, as `/usr/local/bin/ffmpeg` 
 1. Copy `CEMPLAY.PRG` to a **writable** drive (hard disk, or a CosmosEx drive).
    The CosmosEx config drive is read-only: the program runs from there,
    but cannot save its settings or the playlist.
-2. Run `CEMPLAY.PRG`. If the saved playlist is not empty, the first track starts by itself.
+2. Run `CEMPLAY.PRG`. If the saved playlist is not empty, the first track starts by itself
+   (this can be turned off with the **settings** button, **Startup**).
 3. Optional: to play a file by double-clicking it, use *Options > Install application*
    on `CEMPLAY.PRG`, with document type `MP3` (then `OGG`, `FLA`, `M3U`...).
    A double-clicked M3U file is opened as a playlist, from any drive (only the tracks it lists
@@ -69,15 +70,20 @@ On a 1 MB machine, the accessory and the program do not fit in memory together
   The saved volume is applied at startup, when the accessory opens and at every playback start
   (another program, or the control panel, may have changed it in between):
   the display always matches the real setting.
-- **Settings** (three sliders): what happens to the usual list (`CEMPLAY.M3U`) when the program is
+- **Settings** (three sliders): two settings, saved in `CEMPLAY.INF`.
+
+  **Startup**: **Play** (default) starts the first track at launch when a playlist is loaded,
+  **Wait** lets you press play yourself (`AUTOPLAY=1` or `0`).
+
+  **Files**: what happens to the usual list (`CEMPLAY.M3U`) when the program is
   started by double-clicking a file (MP3, M3U...):
   - **Append**: the file, or the tracks of the playlist, are added at the end of the usual list;
   - **New** (default): the opened file makes a separate list, and `CEMPLAY.M3U` is not overwritten
     when quitting: the usual list comes back next time;
   - **Replace**: the opened file becomes the new usual list.
 
-  The choice is saved in `CEMPLAY.INF` (`ARGMODE=0`, `1` or `2`). The button is greyed out in the accessory,
-  which is never started by a double-click.
+  The choice is saved as `ARGMODE=0`, `1` or `2`. In the accessory, which is never started by a
+  double-click, the button only shows the **Startup** setting.
 - **Window title**: name and version number.
 - **Shuffle**, **Rep** (off / all / one track), **quality** (50 or 25 kHz with DMA sound, 15 or 10 kHz on the YM),
   **FR/EN** (language), **?** (info).
@@ -238,6 +244,7 @@ The titles found are saved in the M3U playlist, so they show up immediately next
 | V | Visualizer window |
 | M | Next visualizer mode |
 | L | French / English |
+| K | Mouse off / on (see "YM and the mouse") |
 | Help | Info |
 | Q | Quit (accessory: close the window) |
 
@@ -251,11 +258,18 @@ Next to the program, or at the root of the boot drive for the accessory:
   double-click setting.
 - `CEMPLAY.M3U`: the playlist with titles, reloaded at startup (not created when the list is empty).
 
-**Quitting**: the playlist is saved automatically in `CEMPLAY.M3U`, so the program asks nothing.
-It only asks "Save it before quitting?" (Save / Quit / Cancel) when a modified playlist would not be kept
+**Quitting**: the playlist is saved automatically in `CEMPLAY.M3U`. If music is playing (or paused),
+the program asks "Quit anyway?", so a Q pressed by mistake doesn't stop the music. It asks
+"Save it before quitting?" (Save / Quit / Cancel) instead when a modified playlist would not be kept
 in full: a list opened from an M3U file (Save rewrites that file), or a separate list opened by
-double-click in **New** mode (Save opens the file selector). The accessory never asks: closing its window
-does not quit it.
+double-click in **New** mode (Save opens the file selector). When stopped with nothing to lose, it quits
+at once. The accessory never asks: closing its window does not quit it.
+
+**YM and the mouse**: on an ST without DMA sound, the mouse and the YM playback share the same interrupt
+chip. While TOS handles a mouse movement, the next sample waits, and the sound drops. Press **K** to turn
+the mouse off while listening (everything works from the keyboard), and **K** again to turn it back on.
+The mouse comes back by itself for the file selector, the alerts, and when the program quits or the
+accessory window closes.
 - `CEMPLAY.LOG`: diagnostic log, only if an (empty) `CEMPLAY.DBG` file sits in the same place.
 
 ## What changes compared to cemediap
@@ -265,7 +279,10 @@ does not quit it.
 - Sound keeps playing while you move the window or pick a file: the buffer is
   refilled from an interrupt (VBL), and only when the disk bus is free.
 - The CosmosEx ACSI ID is detected automatically (no more CEMEDIA0..7).
-- ST without DMA sound: playback through the YM chip (15 kHz mono, about half the CPU).
+- ST without DMA sound: playback through the YM chip (15 kHz mono, about half the CPU); the volume buttons
+  are greyed out, since the volume cannot be set there.
+- Accented letters missing from the Atari character set (Czech, Polish, Hungarian...) are shown without
+  their accent (ř → r) instead of "?".
 - Cleanly refuses a file that is not on a CosmosEx drive.
 
 ## TT
@@ -301,7 +318,10 @@ Under the Hatari 2.4.1 emulator with EmuTOS 1.3:
   and duplicate messages, rate shown for the track playing, `*.M3U` filter from the first use;
 - version 1.6.1: shuffle order kept when the list changes, track started by hand in shuffle mode,
   next on the last track with Rep: off, selection following the track playing, "stereo" in full;
-- version 1.6.2: question when quitting with a modified playlist (Save, Quit, Cancel).
+- version 1.6.2: question when quitting with a modified playlist (Save, Quit, Cancel);
+- version 1.7: Startup setting, question when quitting during playback, K key (mouse off / on),
+  "mono" in YM, greyed volume buttons on ST, letters without accent instead of "?", list text no longer
+  leaving marks on the right. YM playback tested on a real STE set up as an ST (by Pavel Puchala).
 
 Hatari does not emulate the CosmosEx, so these tests use a synthetic sound instead of the stream.
 

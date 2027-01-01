@@ -17,6 +17,15 @@ int uni_to_atari(unsigned long cp)
     if (cp < 0x20) return ' ';
     if (cp < 0x7f) return (int)cp;
     if (cp >= 0xa0 && cp <= 0xff) return l1[cp - 0xa0];
+    if (cp >= 0x100 && cp <= 0x17f && cp != 0x152 && cp != 0x153) {
+        /* Latin etendu A (tcheque, polonais, hongrois...) : la lettre sans son accent */
+        static const char base[] =
+            "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGg"
+            "GgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlL"
+            "lLlNnNnNnnNnOoOoOo..RrRrRrSsSsSs"
+            "SsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+        return base[cp - 0x100];
+    }
     switch (cp) {
     case 0x152: return 0xb5;            /* OE */
     case 0x153: return 0xb4;            /* oe */

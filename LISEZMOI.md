@@ -1,4 +1,4 @@
-# CEMPLAY - CosmosEx Media Player 1.6.2
+# CEMPLAY - CosmosEx Media Player 1.7
 
 (c) 2026 - Atarinside.com, d'après `cemediap` de Thomas Bernard. Licence GNU GPL v2 ou ultérieure.
 
@@ -33,7 +33,8 @@ que CEMPLAY remplace.
 1. Copier `CEMPLAY.PRG` sur un lecteur **inscriptible** (disque dur, ou lecteur CosmosEx).
    Le lecteur de configuration du CosmosEx est en lecture seule : le programme y fonctionne,
    mais il ne pourra pas sauvegarder ses réglages ni la liste.
-2. Lancer `CEMPLAY.PRG`. Si la liste de lecture enregistrée n'est pas vide, le premier morceau démarre tout seul.
+2. Lancer `CEMPLAY.PRG`. Si la liste de lecture enregistrée n'est pas vide, le premier morceau démarre tout seul
+   (désactivable avec le bouton **réglages**, **Démarrage**).
 3. Facultatif : pour lancer la lecture d'un fichier par double-clic, utiliser *Options > Installer une application*
    sur `CEMPLAY.PRG`, avec le type de document `MP3` (puis `OGG`, `FLA`, `M3U`...).
    Un fichier M3U ouvert par double-clic est chargé comme liste de lecture, depuis n'importe quel lecteur
@@ -71,15 +72,20 @@ Sur une machine à 1 Mo, l'accessoire et le programme ne tiennent pas ensemble e
   Le volume enregistré est appliqué au lancement, à l'ouverture de l'accessoire et à chaque début de lecture
   (un autre programme, ou le panneau de contrôle, peut l'avoir changé entre-temps) :
   l'affichage correspond toujours au réglage réel.
-- **Réglages** (trois curseurs) : ce que devient la liste habituelle (`CEMPLAY.M3U`) quand le programme est
+- **Réglages** (trois curseurs) : deux réglages, mémorisés dans `CEMPLAY.INF`.
+
+  **Démarrage** : **Lire** (par défaut) lance le premier morceau au démarrage quand une liste est chargée,
+  **Attendre** laisse appuyer soi-même sur lecture (`AUTOPLAY=1` ou `0`).
+
+  **Fichiers** : ce que devient la liste habituelle (`CEMPLAY.M3U`) quand le programme est
   lancé par double-clic sur un fichier (MP3, M3U...) :
   - **Ajouter** : le fichier, ou les morceaux de la liste, s'ajoutent à la fin de la liste habituelle ;
   - **Nouvelle** (par défaut) : le fichier ouvert forme une liste à part, et `CEMPLAY.M3U` n'est pas écrasé
     en quittant : la liste habituelle revient au lancement suivant ;
   - **Remplacer** : le fichier ouvert devient la nouvelle liste habituelle.
 
-  Le choix est mémorisé dans `CEMPLAY.INF` (`ARGMODE=0`, `1` ou `2`). Le bouton est grisé dans l'accessoire,
-  qui n'est jamais lancé par double-clic.
+  Le choix est mémorisé sous la forme `ARGMODE=0`, `1` ou `2`. Dans l'accessoire, qui n'est jamais lancé
+  par double-clic, le bouton ne propose que le réglage **Démarrage**.
 - **Titre de la fenêtre** : nom et numéro de version.
 - **Aléatoire**, **Rép.** (non / tout / 1 piste), **qualité** (50 ou 25 kHz en DMA, 15 ou 10 kHz sur YM),
   **FR/EN** (langue), **?** (informations).
@@ -240,6 +246,7 @@ Les titres trouvés sont enregistrés dans la liste M3U : au chargement suivant,
 | V | Fenêtre du visualiseur |
 | M | Mode suivant du visualiseur |
 | L | Français / anglais |
+| K | Souris coupée / rétablie (voir « YM et souris ») |
 | Help | Informations |
 | Q | Quitter (accessoire : fermer la fenêtre) |
 
@@ -253,11 +260,18 @@ Les touches sont lues comme des caractères : elles suivent la disposition du cl
   réglage du double-clic.
 - `CEMPLAY.M3U` : la liste de lecture avec les titres, rechargée au démarrage (pas créée si la liste est vide).
 
-**En quittant** : la liste est enregistrée automatiquement dans `CEMPLAY.M3U`, donc le programme ne demande rien.
-Il demande « L'enregistrer avant de quitter ? » (Sauver / Quitter / Annuler) seulement quand une liste modifiée
-ne serait pas gardée entièrement : une liste ouverte depuis un fichier M3U (Sauver réécrit ce fichier), ou une
-liste à part ouverte par double-clic en mode **Nouvelle** (Sauver ouvre le sélecteur). L'accessoire ne demande
-jamais rien : fermer sa fenêtre ne le quitte pas.
+**En quittant** : la liste est enregistrée automatiquement dans `CEMPLAY.M3U`. Si la musique joue (ou est en pause),
+le programme demande « Quitter quand même ? », pour qu'un Q pressé par erreur ne coupe pas la musique. Il demande
+plutôt « L'enregistrer avant de quitter ? » (Sauver / Quitter / Annuler) quand une liste modifiée ne serait pas
+gardée entièrement : une liste ouverte depuis un fichier M3U (Sauver réécrit ce fichier), ou une liste à part
+ouverte par double-clic en mode **Nouvelle** (Sauver ouvre le sélecteur). À l'arrêt, sans rien à perdre, il quitte
+tout de suite. L'accessoire ne demande jamais rien : fermer sa fenêtre ne le quitte pas.
+
+**YM et souris** : sur un ST sans son DMA, la souris et la lecture par le YM passent par la même puce
+d'interruptions. Pendant que le TOS traite un mouvement de souris, l'échantillon suivant attend, et le son baisse.
+La touche **K** coupe la souris pendant l'écoute (tout se pilote au clavier), et **K** la rétablit. La souris
+revient d'elle-même pour le sélecteur de fichiers, les alertes, et quand le programme quitte ou que la fenêtre
+de l'accessoire se ferme.
 - `CEMPLAY.LOG` : journal de diagnostic, seulement si un fichier `CEMPLAY.DBG` (vide) est présent au même endroit.
 
 ## Ce qui change par rapport à cemediap
@@ -268,7 +282,10 @@ jamais rien : fermer sa fenêtre ne le quitte pas.
 - Le son continue pendant qu'on déplace la fenêtre ou qu'on choisit un fichier : le tampon est
   rechargé sous interruption (VBL), et seulement quand le bus disque est libre.
 - Détection automatique du numéro ACSI du CosmosEx (plus besoin de CEMEDIA0..7).
-- ST sans son DMA : lecture par la puce YM (15 kHz mono, environ la moitié du processeur).
+- ST sans son DMA : lecture par la puce YM (15 kHz mono, environ la moitié du processeur) ; les boutons
+  de volume sont grisés, le volume ne pouvant pas s'y régler.
+- Les lettres accentuées absentes du jeu de caractères Atari (tchèque, polonais, hongrois...) s'affichent
+  sans leur accent (ř → r) au lieu de « ? ».
 - Refuse proprement un fichier qui n'est pas sur un lecteur du CosmosEx.
 
 ## TT
@@ -304,7 +321,10 @@ Sous émulateur Hatari 2.4.1 avec EmuTOS 1.3 :
   d'écrasement et de doublon, fréquence de la piste en cours, filtre `*.M3U` dès le premier usage ;
 - version 1.6.1 : ordre aléatoire conservé quand la liste change, piste lancée à la main en aléatoire,
   suivant sur la dernière piste avec Rép. : non, sélection qui suit la piste en cours, « stéréo » en entier ;
-- version 1.6.2 : question en quittant avec une liste modifiée (Sauver, Quitter, Annuler).
+- version 1.6.2 : question en quittant avec une liste modifiée (Sauver, Quitter, Annuler) ;
+- version 1.7 : réglage Démarrage, question en quittant pendant la lecture, touche K (souris coupée / rétablie),
+  « mono » en YM, boutons de volume grisés sur ST, lettres sans accent au lieu de « ? », texte de la liste qui
+  ne laisse plus de traces à droite. Lecture YM essayée sur un vrai STE réglé en ST (par Pavel Puchala).
 
 Hatari n'émule pas le CosmosEx : ces tests utilisent un son de synthèse à la place du flux.
 
